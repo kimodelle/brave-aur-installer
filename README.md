@@ -15,16 +15,6 @@ password dialog in the window (Artix installs often have no polkit agent). The
 password is kept in memory for that job only, so the second `pacman` step does
 not ask again.
 
-## Features
-
-- Brave stable, beta and nightly built in. Any other AUR package can be added by
-  name: it is validated, checked against the AUR like a built-in channel, and
-  remembered across runs in `~/.config/brave-aur-installer/packages.json`.
-- One file, one window: no AUR helper, no daemon, no browser extension.
-- Single instance: launching it again raises the window that is already open.
-- Update, rebuild and uninstall from the same window.
-- The terminal pane shows every command it runs and everything it says.
-
 ## Install
 
 ### The pacman package
@@ -55,6 +45,16 @@ python3 brave-aur-installer-qt.py
 
 Checks, release steps and the German style rules are in
 [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Features
+
+- Brave stable, beta and nightly built in. Any other AUR package can be added by
+  name: it is validated, checked against the AUR like a built-in channel, and
+  remembered across runs in `~/.config/brave-aur-installer/packages.json`.
+- One file, one window: no AUR helper, no daemon, no browser extension.
+- Single instance: launching it again raises the window that is already open.
+- Update, rebuild and uninstall from the same window.
+- The terminal pane shows every command it runs and everything it says.
 
 ## Requirements
 
