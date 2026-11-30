@@ -1,0 +1,79 @@
+# Brave from the AUR
+
+A small PyQt6 window that installs [Brave](https://brave.com) — or any other
+package you add by name — straight from the AUR on Artix and Arch Linux, with
+no AUR helper installed.
+
+![Main window](screenshots/main-window.png)
+
+It downloads the AUR snapshot, installs any missing build dependencies, runs
+`makepkg` as you, and installs the built package with `pacman -U`. The two root
+steps use `pkexec` when a polkit agent is running and fall back to `sudo` with a
+password dialog in the window (Artix installs often have no polkit agent). The
+password is kept in memory for that job only, so the second `pacman` step does
+not ask again.
+
+## Features
+
+- Brave stable, beta and nightly built in. Any other AUR package can be added by
+  name: it is validated, checked against the AUR like a built-in channel, and
+  remembered across runs in `~/.config/brave-aur-installer/packages.json`.
+- One file, one window: no AUR helper, no daemon, no browser extension.
+- Single instance: launching it again raises the window that is already open.
+- Update, rebuild and uninstall from the same window.
+- The terminal pane shows every command it runs and everything it says.
+
+## Install
+
+### The pacman package
+
+Download `brave-aur-installer-<version>-any.pkg.tar.zst` from the
+[releases page](https://github.com/kimodelle/brave-aur-installer/releases) and:
+
+```sh
+sudo pacman -U brave-aur-installer-1.0.0-1-any.pkg.tar.zst
+brave-aur-installer
+```
+
+It also adds a *Brave from the AUR* entry to the application menu.
+
+### From source
+
+```sh
+git clone https://github.com/kimodelle/brave-aur-installer
+cd brave-aur-installer
+makepkg -si
+```
+
+Or run it without installing anything:
+
+```sh
+python3 brave-aur-installer-qt.py
+```
+
+## Requirements
+
+- `python-pyqt6`
+- `base-devel` (`makepkg`, `fakeroot`)
+- `sudo` or, preferably, `polkit` with an authentication agent such as
+  `polkit-kde-agent`
+
+## How it works
+
+1. downloads `https://aur.archlinux.org/cgit/aur.git/snapshot/<pkg>.tar.gz`
+2. installs missing dependencies: `pacman -S --needed --asdeps` (as root)
+3. builds with `makepkg -f` (as you, never as root)
+4. installs the built package: `pacman -U` (as root)
+
+The three Brave channels come from the AUR as `brave-bin`, `brave-beta-bin` and
+`brave-nightly-bin`; the window checks the
+[AUR RPC](https://aur.archlinux.org/rpc) for the newest version of whatever is
+selected and shows an *Update to …* button when it is newer than what you have.
+
+## Screenshots
+
+![About window](screenshots/about.png)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

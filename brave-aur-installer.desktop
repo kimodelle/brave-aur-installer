@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Brave from the AUR
+GenericName=Browser installer
+Comment=Install Brave from the AUR without an AUR helper
+Exec=brave-aur-installer
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+Keywords=brave;aur;makepkg;pacman;artix;

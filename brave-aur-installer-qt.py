@@ -1,0 +1,1006 @@
+#!/usr/bin/env python3
+"""Brave from the AUR - a small PyQt6 front-end, no AUR helper required.
+
+Same pipeline and escalation rules as before, in Qt so it picks up the Plasma
+(Breeze) platform theme on its own. Custom packages are kept in
+~/.config/brave-aur-installer/packages.json.
+
+Per install it:
+  1. downloads the AUR snapshot
+     https://aur.archlinux.org/cgit/aur.git/snapshot/<pkg>.tar.gz
+  2. installs any missing runtime deps     (pacman -S --asdeps, as root)
+  3. builds the package with makepkg       (as you, never as root)
+  4. installs the built package            (pacman -U, as root)
+
+Root steps use pkexec when a polkit agent answers, and fall back to sudo with a
+password dialog in the window (Artix installs often have no polkit agent).
+If neither exists, the app says which package to install.
+
+The three Brave channels are built in. Any other AUR package can be added by
+name: it is validated, checked against the AUR like a built-in channel, and
+remembered across runs. Launching it again while it runs raises the existing
+window instead of opening a second one.
+
+Requires: python-pyqt6, base-devel, and either polkit with an agent or sudo.
+"""
+
+import glob
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import urllib.parse
+import urllib.request
+
+from PyQt6.QtCore import QObject, Qt, pyqtSignal
+from PyQt6.QtGui import QPalette
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PyQt6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+APP_NAME = "Brave from the AUR"
+APP_VERSION = "1.0.0"
+REPO_URL = "https://github.com/kimodelle/brave-aur-installer"
+
+UA = f"brave-aur-installer/{APP_VERSION}"
+SNAPSHOT = "https://aur.archlinux.org/cgit/aur.git/snapshot/{pkg}.tar.gz"
+AUR_RPC = "https://aur.archlinux.org/rpc/v5/info?arg[]={pkg}"
+SERVER_NAME = "brave-aur-installer-qt"   # single-instance socket
+
+CHANNELS = (
+    ("brave-bin", "Brave - stable"),
+    ("brave-beta-bin", "Brave Beta"),
+    ("brave-nightly-bin", "Brave Nightly"),
+)
+
+BUILTIN_PACKAGES = frozenset(pkg for pkg, _ in CHANNELS)
+
+# AUR package names: letters, digits and @ . _ + - only.
+PACKAGE_NAME_RE = re.compile(r"[a-zA-Z0-9@._+-]{1,255}\Z")
+
+AUTH_HELP = (
+    "No way to run pacman as root is available.\n"
+    "Install either:\n"
+    "  sudo                    pacman -S sudo\n"
+    "  polkit + an agent       pacman -S polkit polkit-kde-agent\n"
+    "  (agent alternatives: polkit-gnome, mate-polkit, lxqt-policykit, xfce-polkit)"
+)
+
+# Processes that provide the polkit authentication UI in a desktop session.
+POLKIT_AGENTS = (
+    "polkit-kde-authentication-agent",
+    "polkit-gnome-authentication-agent",
+    "polkit-mate-authentication-agent",
+    "lxqt-policykit-agent",
+    "xfce-polkit",
+)
+
+# What sudo says when the password it was fed is not accepted.
+SUDO_REJECTIONS = (
+    "Sorry, try again",
+    "no password was provided",
+    "a password is required",
+    "is not in the sudoers",
+    "not allowed to execute",
+)
+
+
+def polkit_agent_running():
+    """True if something that can answer polkit prompts is running here."""
+    try:
+        res = subprocess.run(
+            ["pgrep", "-f", "|".join(POLKIT_AGENTS)],
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return False
+    return bool(res.stdout.strip())
+
+
+def root_argv(method, cmd):
+    """Build the privileged command line for the chosen escalation method."""
+    if method == "pkexec":
+        return ["pkexec", *cmd]
+    if method == "sudo":
+        # -S reads the password from stdin, -p '' silences sudo's own prompt
+        return ["sudo", "-S", "-p", "", *cmd]
+    return list(cmd)
+
+
+def installed_version(pkg):
+    res = subprocess.run(["pacman", "-Q", pkg], capture_output=True, text=True)
+    if res.returncode == 0 and res.stdout.split():
+        return res.stdout.split()[1]
+    return None
+
+
+def aur_version(pkg, timeout=6.0):
+    """Newest version the AUR knows for pkg, or None. Raises on network errors."""
+    url = AUR_RPC.format(pkg=urllib.parse.quote(pkg))
+    request = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        payload = json.load(response)
+    results = payload.get("results") or []
+    return results[0].get("Version") if results else None
+
+
+def _fallback_newer(candidate, installed):
+    """Rough pacman version comparison, only if vercmp is unavailable."""
+    def key(version):
+        epoch, sep, rest = version.rpartition(":")
+        if not sep:
+            epoch, rest = "0", version
+        pkgver, _, rel = rest.partition("-")
+        parts = [
+            (0, int(chunk)) if chunk.isdigit() else (1, chunk)
+            for chunk in re.findall(r"\d+|[A-Za-z]+", pkgver)
+        ]
+        return int(epoch or 0), parts, rel
+
+    try:
+        return key(candidate) > key(installed)
+    except (ValueError, TypeError):
+        return False
+
+
+def version_newer(candidate, installed):
+    """True when candidate is a newer package version than installed."""
+    if not candidate or not installed or candidate == installed:
+        return False
+    try:
+        res = subprocess.run(
+            ["vercmp", candidate, installed],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return int(res.stdout.strip()) > 0
+    except (FileNotFoundError, subprocess.SubprocessError, ValueError):
+        pass
+    return _fallback_newer(candidate, installed)
+
+
+def xdg_dir(env, fallback):
+    return os.environ.get(env) or os.path.expanduser(fallback)
+
+
+class Bridge(QObject):
+    """Marshals worker-thread results onto the GUI thread."""
+
+    log = pyqtSignal(str)
+    status = pyqtSignal(str)
+    finished = pyqtSignal()
+    aur_result = pyqtSignal(str, object)
+    installed_result = pyqtSignal(str, object, bool)
+    ask_password = pyqtSignal(str)
+
+
+def raise_running_instance(timeout=400):
+    """Ask an already-running copy to come forward. True when one answered."""
+    socket = QLocalSocket()
+    socket.connectToServer(SERVER_NAME)
+    if not socket.waitForConnected(timeout):
+        socket.abort()
+        return False
+    socket.write(b"raise\n")
+    socket.flush()
+    socket.waitForBytesWritten(timeout)
+    socket.disconnectFromServer()
+    return True
+
+
+def serve_single_instance(window):
+    """Own the single-instance name, or return None if a copy already does.
+
+    Later launches connect to this server; bring_forward() then raises the
+    window they should be talking to.
+    """
+    server = QLocalServer(window)
+
+    def bring_forward():
+        while server.hasPendingConnections():
+            connection = server.nextPendingConnection()
+            connection.readyRead.connect(connection.readAll)
+            connection.disconnected.connect(connection.deleteLater)
+        window.showNormal()
+        window.raise_()
+        window.activateWindow()
+
+    if not server.listen(SERVER_NAME):
+        if raise_running_instance():            # a live copy owns the name
+            server.deleteLater()
+            return None
+        QLocalServer.removeServer(SERVER_NAME)  # socket left behind by a crash
+        if not server.listen(SERVER_NAME):
+            server.deleteLater()
+            return None
+    server.newConnection.connect(bring_forward)
+    return server
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.server = None
+        self.busy = False
+        self.build_dir = None
+        self.root_method_name = None
+        self.sudo_secret = None
+        self.last_output = ""
+        self.aur_versions = {}    # pkg -> newest version the AUR reported
+        self.aur_missing = set()  # pkg -> the AUR has no such package
+        self.installed = {}       # pkg -> installed version, or None if absent
+        self.newer = set()        # pkgs whose installed copy is older than the AUR
+        self.checking = set()     # (kind, pkg) checks running right now
+        self.check_again = set()  # requests that arrived while theirs was running
+        self.check_lock = threading.Lock()
+        self._pw_holder = {}
+        self._pw_event = threading.Event()
+
+        self.custom = self.load_custom_packages()   # names, oldest first
+
+        # Every GUI update goes through queued signals, so nothing is painted
+        # from a worker thread and worker output keeps its order.
+        self.bridge = Bridge()
+        queued = Qt.ConnectionType.QueuedConnection
+        self.bridge.log.connect(self.append_log, queued)
+        self.bridge.status.connect(self.status_label_set, queued)
+        self.bridge.finished.connect(self.on_job_finished, queued)
+        self.bridge.aur_result.connect(self.apply_aur_result, queued)
+        self.bridge.installed_result.connect(self.apply_installed_result, queued)
+        self.bridge.ask_password.connect(self.show_password_dialog, queued)
+
+        self.build_ui()
+
+    # ---------------------------------------------------------------- UI
+    def build_ui(self):
+        self.setWindowTitle(APP_NAME)
+        self.resize(760, 560)
+
+        central = QWidget()
+        self.setCentralWidget(central)
+        box = QVBoxLayout(central)
+        box.setContentsMargins(14, 14, 14, 14)
+        box.setSpacing(10)
+
+        picker = QHBoxLayout()
+        picker.addWidget(QLabel("Channel"))
+        self.channel_box = QComboBox()
+        for pkg, label in self.channel_entries():
+            self.channel_box.addItem(label, pkg)
+        self.channel_box.setCurrentIndex(0)
+        self.channel_box.currentIndexChanged.connect(lambda *_: self.channel_changed())
+        picker.addWidget(self.channel_box, 1)
+        box.addLayout(picker)
+
+        custom = QHBoxLayout()
+        custom.addWidget(QLabel("Add AUR package"))
+        self.custom_entry = QLineEdit()
+        self.custom_entry.setPlaceholderText("package name, e.g. brave-origin-bin")
+        self.custom_entry.returnPressed.connect(self.add_custom_package)
+        custom.addWidget(self.custom_entry, 1)
+        self.add_btn = QPushButton("Add")
+        self.add_btn.clicked.connect(self.add_custom_package)
+        custom.addWidget(self.add_btn)
+        self.forget_btn = QPushButton("Remove from list")
+        self.forget_btn.setEnabled(False)
+        self.forget_btn.clicked.connect(self.forget_custom_package)
+        custom.addWidget(self.forget_btn)
+        box.addLayout(custom)
+
+        self.status_label = QLabel()
+        self.status_label.setWordWrap(True)
+        self.status_label.setVisible(False)  # only while it has something to say
+        box.addWidget(self.status_label)
+
+        actions = QHBoxLayout()
+        self.install_btn = QPushButton()
+        self.install_btn.setDefault(True)
+        self.install_btn.clicked.connect(lambda *_: self.start(self.do_install))
+        self.remove_btn = QPushButton("Uninstall")
+        self.remove_btn.clicked.connect(lambda *_: self.start(self.do_uninstall))
+        self.spinner = QProgressBar()
+        self.spinner.setRange(0, 0)          # indeterminate
+        self.spinner.setTextVisible(False)
+        self.spinner.setMaximumWidth(140)
+        self.spinner.setVisible(False)
+        actions.addWidget(self.install_btn)
+        actions.addWidget(self.remove_btn)
+        actions.addWidget(self.spinner)
+        actions.addStretch(1)
+        self.about_btn = QPushButton("About")
+        self.about_btn.setFlat(True)
+        self.about_btn.clicked.connect(lambda *_: self.show_about())
+        actions.addWidget(self.about_btn)
+        box.addLayout(actions)
+
+        self.log_view = QPlainTextEdit()
+        self.log_view.setReadOnly(True)
+        self.log_view.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        font = self.log_view.font()
+        font.setStyleHint(font.StyleHint.Monospace)
+        font.setFamily("monospace")
+        self.log_view.setFont(font)
+        box.addWidget(self.log_view, 1)
+
+        note = QLabel(
+            "Builds the PKGBUILD from the AUR locally. The two pacman steps run "
+            "through pkexec (password via your desktop's polkit agent), or through "
+            "sudo with a password dialog in this window when no agent is running. "
+            "Any AUR package can be added by name and is remembered for next time."
+        )
+        note.setWordWrap(True)
+        palette = note.palette()
+        palette.setColor(
+            QPalette.ColorRole.WindowText, palette.color(QPalette.ColorRole.PlaceholderText)
+        )
+        note.setPalette(palette)
+        box.addWidget(note)
+
+        self.refresh_state()
+
+    def channel_entries(self):
+        """Built-in channels followed by the custom packages, as (pkg, label)."""
+        return list(CHANNELS) + [(pkg, f"{pkg} (custom)") for pkg in self.custom]
+
+    def current(self):
+        """The selected (package, label); the combo box is the only store."""
+        pkg = self.channel_box.currentData()
+        if not pkg:
+            return CHANNELS[0]
+        return pkg, self.channel_box.currentText()
+
+    # ------------------------------------------------------------ about
+    def about_dialog(self):
+        """The About box, built on demand so its contents can be inspected."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"About {APP_NAME}")
+        dialog.setModal(True)
+        dialog.setMinimumWidth(480)
+        layout = QVBoxLayout(dialog)
+        layout.setSpacing(10)
+
+        heading = QLabel(f"<h3>{APP_NAME} {APP_VERSION}</h3>")
+        layout.addWidget(heading)
+
+        summary = QLabel(
+            "Downloads, builds and installs Brave packages from the AUR with "
+            "makepkg and pacman, without an AUR helper. The two root steps go "
+            "through pkexec, or through sudo with a password dialog in the "
+            "window when no polkit agent is running. MIT licensed."
+        )
+        summary.setWordWrap(True)
+        layout.addWidget(summary)
+
+        link = QLabel(f'<a href="{REPO_URL}">{REPO_URL}</a>')
+        link.setOpenExternalLinks(True)
+        link.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        layout.addWidget(link)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        return dialog
+
+    def show_about(self):
+        self.about_dialog().exec()
+
+    # ------------------------------------------------- custom packages
+    def custom_config_path(self):
+        path = os.path.join(xdg_dir("XDG_CONFIG_HOME", "~/.config"), "brave-aur-installer")
+        os.makedirs(path, exist_ok=True)
+        return os.path.join(path, "packages.json")
+
+    def load_custom_packages(self):
+        """Package names saved by earlier runs, oldest first, de-duplicated."""
+        try:
+            with open(self.custom_config_path(), encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return []
+        names = data.get("custom") if isinstance(data, dict) else None
+        if not isinstance(names, list):
+            return []
+        return [
+            name
+            for name in dict.fromkeys(names)
+            if isinstance(name, str)
+            and PACKAGE_NAME_RE.fullmatch(name)
+            and name not in BUILTIN_PACKAGES
+        ]
+
+    def save_custom_packages(self):
+        try:
+            with open(self.custom_config_path(), "w", encoding="utf-8") as fh:
+                json.dump({"custom": self.custom}, fh, indent=2)
+                fh.write("\n")
+        except OSError as exc:
+            self.log(f"could not save the package list: {exc}")
+
+    def rebuild_channels(self, select_pkg=None):
+        """Rebuild the combo box from the built-in channels plus the custom ones."""
+        wanted = select_pkg or self.current()[0]
+        entries = self.channel_entries()
+        index = next(
+            (i for i, (pkg, _) in enumerate(entries) if pkg == wanted), 0
+        )
+        self.channel_box.blockSignals(True)
+        try:
+            self.channel_box.clear()
+            for pkg, label in entries:
+                self.channel_box.addItem(label, pkg)
+            self.channel_box.setCurrentIndex(index)
+        finally:
+            self.channel_box.blockSignals(False)
+
+    def add_custom_package(self):
+        name = (self.custom_entry.text() or "").strip().lower()
+        if not name:
+            self.set_status("Type the name of an AUR package first.")
+            return
+        if not PACKAGE_NAME_RE.fullmatch(name):
+            self.log(f"'{name}' is not a valid AUR package name")
+            self.set_status("Package names use letters, digits and @ . _ + - only.")
+            return
+        if name in BUILTIN_PACKAGES or name in self.custom:
+            self.rebuild_channels(select_pkg=name)
+            self.custom_entry.setText("")
+            self.set_status(f"{name} is already in the list.")
+            return
+
+        self.custom.append(name)
+        self.save_custom_packages()
+        self.rebuild_channels(select_pkg=name)
+        self.custom_entry.setText("")
+        self.log(f"added {name} from the AUR")
+        self.refresh_state()
+        self.check_package(name)
+
+    def forget_custom_package(self):
+        pkg = self.current()[0]
+        if pkg in BUILTIN_PACKAGES:
+            self.set_status(f"{pkg} is a built-in channel and stays in the list.")
+            return
+        self.custom = [name for name in self.custom if name != pkg]
+        self.aur_versions.pop(pkg, None)
+        self.aur_missing.discard(pkg)
+        self.installed.pop(pkg, None)
+        self.newer.discard(pkg)
+        self.save_custom_packages()
+        self.rebuild_channels(select_pkg=CHANNELS[0][0])
+        self.log(f"removed {pkg} from the list; the package itself is untouched")
+        self.refresh_state()
+
+    # ------------------------------------------------------------ state
+    def refresh_state(self):
+        """Repaint from what the background checks last reported.
+
+        Nothing here runs pacman or vercmp: those answers are cached, so a
+        repaint costs nothing however often it happens.
+        """
+        pkg = self.current()[0]
+        version = self.installed.get(pkg)
+        latest = self.aur_versions.get(pkg)
+        newer = pkg in self.newer
+        missing = pkg in self.aur_missing
+
+        self.forget_btn.setEnabled(pkg not in BUILTIN_PACKAGES and not self.busy)
+        # A package the AUR cannot find would only fail at download time, so
+        # Install stays off for it. It also stays off while a job runs.
+        self.install_btn.setEnabled(not self.busy and not missing)
+
+        if missing:
+            self.show_status(f"{pkg} was not found in the AUR; check the name.")
+            self.install_btn.setText("Build & install")
+            self.remove_btn.setEnabled(bool(version) and not self.busy)
+            return
+
+        if pkg not in self.installed:
+            self.show_status(f"Checking {pkg} ...")
+            self.install_btn.setText("Build & install")
+            self.remove_btn.setEnabled(False)
+            return
+
+        if version:
+            # The terminal below already reports the installed version, so this
+            # line stays quiet (and hidden) for a package that is present.
+            self.show_status("")
+            if newer:
+                self.install_btn.setText(f"Update to {latest}")
+            else:
+                self.install_btn.setText("Rebuild / update")
+            self.remove_btn.setEnabled(not self.busy)
+        else:
+            status = f"{pkg} is not installed."
+            if latest:
+                status += f" The AUR has {latest}."
+            self.show_status(status)
+            self.install_btn.setText("Build & install")
+            self.remove_btn.setEnabled(False)
+
+    def channel_changed(self):
+        """New channel selected: repaint from cache, then look it up again."""
+        self.refresh_state()
+        self.check_package(self.current()[0])
+
+    def check_package(self, pkg):
+        """Ask pacman and the AUR about pkg, both off the GUI thread."""
+        self.start_installed_check(pkg)
+        self.start_update_check(pkg)
+
+    def _background(self, key, work, failure):
+        """Run work() on a daemon thread, at most one per key at a time.
+
+        A request that arrives while its predecessor still runs is repeated
+        afterwards, so the answer applied last is never the older one.
+        """
+        with self.check_lock:
+            if key in self.checking:
+                self.check_again.add(key)
+                return
+            self.checking.add(key)
+
+        def runner():
+            try:
+                work()
+            except Exception as exc:  # noqa: BLE001 - a failed check is not fatal
+                self.log(f"{failure}: {exc}")
+            finally:
+                with self.check_lock:
+                    self.checking.discard(key)
+                    again = key in self.check_again
+                    self.check_again.discard(key)
+                if again:
+                    self._background(key, work, failure)
+
+        threading.Thread(target=runner, daemon=True).start()
+
+    def start_installed_check(self, pkg):
+        """Read the installed version off the GUI thread (pacman -Q, vercmp)."""
+        def work():
+            version = installed_version(pkg)
+            latest = self.aur_versions.get(pkg)
+            newer = bool(version and latest and version_newer(latest, version))
+            self.bridge.installed_result.emit(pkg, version, newer)
+
+        self._background(("installed", pkg), work,
+                         f"could not read the installed version of {pkg}")
+
+    def start_update_check(self, pkg):
+        """Ask the AUR for the newest version of pkg, off the GUI thread.
+
+        Called at startup, on every channel change and after adding a package.
+        The AUR answer and the local version are both reported from here, so
+        the verdict never needs pacman on the GUI thread.
+        """
+        def work():
+            try:
+                latest = aur_version(pkg)
+            except Exception:  # noqa: BLE001 - still report the local state
+                self.start_installed_check(pkg)
+                raise
+            version = installed_version(pkg)
+            newer = bool(version and latest and version_newer(latest, version))
+            self.bridge.installed_result.emit(pkg, version, newer)
+            self.bridge.aur_result.emit(pkg, latest)
+            if not latest:
+                self.log(f"{pkg} is not in the AUR (or the name is wrong)")
+            elif newer:
+                self.log(f"{pkg}: the AUR has {latest}, you have {version}")
+            else:
+                self.log(f"{pkg}: AUR version {latest}, nothing newer")
+
+        self._background(("aur", pkg), work, f"update check failed for {pkg}")
+
+    def apply_installed_result(self, pkg, version, newer):
+        """GUI-thread side of the pacman query: record it, then repaint."""
+        self.installed[pkg] = version
+        if newer:
+            self.newer.add(pkg)
+        else:
+            self.newer.discard(pkg)
+        self.refresh_state()
+
+    def apply_aur_result(self, pkg, latest):
+        """GUI-thread side of a check: record the AUR answer, then repaint."""
+        if latest:
+            self.aur_missing.discard(pkg)
+            self.aur_versions[pkg] = latest
+        else:
+            self.aur_versions.pop(pkg, None)
+            self.aur_missing.add(pkg)
+        self.refresh_state()
+
+    # -------------------------------------------------------------- log
+    def log(self, text):
+        self.bridge.log.emit(text)        # queued when called off-thread
+
+    def append_log(self, text):
+        self.log_view.appendPlainText(text)
+
+    def set_status(self, text):
+        self.bridge.status.emit(text)
+
+    def status_label_set(self, text):
+        self.show_status(text)
+
+    def show_status(self, text):
+        """Put text in the status line; hide the row while it is empty."""
+        self.status_label.setText(text)
+        self.status_label.setVisible(bool(text))
+
+    # ------------------------------------------------------- job control
+    def start(self, fn):
+        if self.busy:
+            return
+        self.busy = True
+        self.spinner.setVisible(True)
+        self.set_controls_enabled(False)
+        threading.Thread(target=self._wrap, args=(fn,), daemon=True).start()
+
+    def set_controls_enabled(self, enabled):
+        self.install_btn.setEnabled(enabled)
+        self.remove_btn.setEnabled(enabled)
+        self.add_btn.setEnabled(enabled)
+        self.forget_btn.setEnabled(enabled)
+        self.channel_box.setEnabled(enabled)
+        self.custom_entry.setEnabled(enabled)
+
+    def _wrap(self, fn):
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001 - shown in the window
+            self.log(f"ERROR: {exc}")
+            self.set_status(f"Failed: {exc}")
+            if self.build_dir and os.path.isdir(self.build_dir):
+                self.log(f"build directory kept for inspection: {self.build_dir}")
+        finally:
+            self.sudo_secret = None  # the password lives only for this job
+            self.bridge.finished.emit()
+
+    def on_job_finished(self):
+        self.busy = False
+        self.spinner.setVisible(False)
+        self.set_controls_enabled(True)
+        self.refresh_state()
+        self.start_installed_check(self.current()[0])  # the job may have changed it
+
+    # ----------------------------------------------------- privileges
+    def ask_password(self, message):
+        """Password from a modal dialog. Worker thread waits here; None = cancel."""
+        if threading.current_thread() is threading.main_thread():
+            # The dialog is shown by the GUI thread; waiting for it here would
+            # deadlock on the queued signal that is supposed to open it.
+            raise RuntimeError("ask_password must be called from a worker thread")
+        holder = {}
+        event = threading.Event()
+        self._pw_holder = holder
+        self._pw_event = event
+        self.bridge.ask_password.emit(message)
+        if not event.wait(600):
+            raise RuntimeError("the password dialog never answered")
+        if holder.get("error"):
+            raise RuntimeError(f"the password dialog failed: {holder['error']}")
+        return holder.get("password")
+
+    def show_password_dialog(self, message):
+        """Runs on the GUI thread; never raises back into the worker."""
+        holder = self._pw_holder
+        try:
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Authentication required")
+            dialog.setModal(True)
+            dialog.setMinimumWidth(420)
+            layout = QVBoxLayout(dialog)
+            label = QLabel(message)
+            label.setWordWrap(True)
+            layout.addWidget(label)
+            entry = QLineEdit()
+            entry.setEchoMode(QLineEdit.EchoMode.Password)
+            layout.addWidget(entry)
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Ok
+                | QDialogButtonBox.StandardButton.Cancel
+            )
+            buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Authenticate")
+            layout.addWidget(buttons)
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            entry.returnPressed.connect(dialog.accept)
+            entry.setFocus()
+            accepted = dialog.exec() == QDialog.DialogCode.Accepted
+            holder["password"] = entry.text() if accepted else None
+            dialog.deleteLater()
+        except Exception as exc:  # never leave the worker thread waiting
+            holder["error"] = exc
+        finally:
+            self._pw_event.set()
+
+    def root_method(self):
+        """Pick pkexec when a polkit agent can answer, else sudo. Cached."""
+        if self.root_method_name:
+            return self.root_method_name
+        have_pkexec = shutil.which("pkexec") is not None
+        have_sudo = shutil.which("sudo") is not None
+        if have_pkexec and polkit_agent_running():
+            self.root_method_name = "pkexec"
+        elif have_sudo:
+            self.root_method_name = "sudo"
+            if have_pkexec:
+                self.log(
+                    "no polkit agent is running in this session, so pkexec cannot "
+                    "ask for a password; using sudo with an in-window password dialog"
+                )
+        elif have_pkexec:
+            self.root_method_name = "pkexec"  # no agent detected, but try anyway
+        else:
+            raise RuntimeError(AUTH_HELP)
+        return self.root_method_name
+
+    def sudo_password(self, cmd):
+        """Password for sudo, remembered for the rest of the job.
+
+        None when sudo needs no password, a string to feed on stdin, or False
+        if the user cancelled. sudo has no tty timestamp here, so every call
+        would prompt again; caching it means one prompt per job.
+        """
+        if self.sudo_secret:
+            return self.sudo_secret
+        if subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0:
+            return None
+        password = self.ask_password(
+            "sudo needs your password. It is kept in memory for this job only, "
+            "so the second pacman step will not ask again.\n\n" + " ".join(cmd)
+        )
+        if not password:
+            return False
+        self.sudo_secret = password
+        return password
+
+    def sudo_rejected_password(self):
+        """True when the last command refused the password it was given."""
+        return any(marker in self.last_output for marker in SUDO_REJECTIONS)
+
+    # --------------------------------------------------------- helpers
+    def execute(self, cmd, cwd=None, as_root=False):
+        """Run one command, escalating for root steps."""
+        if not as_root:
+            return self._spawn(cmd, cwd=cwd)
+
+        method = self.root_method()
+        password = self.sudo_password(cmd) if method == "sudo" else None
+        if password is False:
+            raise RuntimeError("authentication cancelled")
+        rc = self._spawn(cmd, cwd=cwd, method=method, password=password)
+
+        if method == "pkexec" and rc in (126, 127):
+            self.log(
+                "pkexec could not authenticate: no polkit agent in this session, "
+                "dialog dismissed, or not authorized"
+            )
+            if shutil.which("sudo") is None:
+                raise RuntimeError(AUTH_HELP)
+            self.log("falling back to sudo with an in-window password dialog")
+            method = self.root_method_name = "sudo"
+            password = self.sudo_password(cmd)
+            if password is False:
+                raise RuntimeError("authentication cancelled")
+            rc = self._spawn(cmd, cwd=cwd, method=method, password=password)
+
+        if method == "sudo" and self.sudo_rejected_password():
+            self.sudo_secret = None
+            self.log("sudo did not accept that password; it will be asked for again")
+        return rc
+
+    def _spawn(self, cmd, cwd=None, method=None, password=None):
+        argv = root_argv(method, cmd)
+        self.log("$ " + " ".join(shlex.quote(c) for c in argv))
+        proc = subprocess.Popen(
+            argv,
+            cwd=cwd,
+            stdin=subprocess.PIPE if password is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        if password is not None:
+            try:
+                proc.stdin.write(password + "\n")
+                proc.stdin.flush()
+                proc.stdin.close()
+            except (BrokenPipeError, ValueError):
+                pass
+        tail = []
+        for line in proc.stdout:
+            clean = line.rstrip("\n").replace("\r", "")
+            tail.append(clean)
+            self.log(clean)
+        self.last_output = "\n".join(tail)
+        rc = proc.wait()
+        if rc < 0:
+            self.log(f"[terminated by signal {-rc}]")
+        elif rc:
+            self.log(f"[exit code {rc}]")
+        return rc
+
+    def cache_dir(self):
+        path = os.path.join(xdg_dir("XDG_CACHE_HOME", "~/.cache"), "brave-aur-installer")
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    def fetch(self, url, dest):
+        self.log(f"downloading {url}")
+        curl = shutil.which("curl")
+        if curl:
+            if self.execute([curl, "-fL", "--retry", "2", "-A", UA, "-o", dest, url]):
+                raise RuntimeError("download failed (network or AUR unavailable)")
+            return
+
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as fh:
+            shutil.copyfileobj(resp, fh)
+
+    @staticmethod
+    def deps_from_srcinfo(srcdir):
+        path = os.path.join(srcdir, ".SRCINFO")
+        names = []
+        if not os.path.exists(path):
+            return names
+        keys = ("depends =", "makedepends =", "checkdepends =")
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                for key in keys:
+                    if line.startswith(key):
+                        dep = line[len(key):].strip().split(":")[0]
+                        dep = re.sub(r"[<>=].*$", "", dep).strip()
+                        if dep and dep not in names:
+                            names.append(dep)
+        return names
+
+    def missing_deps(self, deps):
+        if not deps:
+            return []
+        res = subprocess.run(["pacman", "-T", *deps], capture_output=True, text=True)
+        return [line.strip() for line in res.stdout.splitlines() if line.strip()]
+
+    # ----------------------------------------------------------- jobs
+    def do_install(self):
+        pkg, label = self.current()
+        if os.geteuid() == 0:
+            raise RuntimeError("run this as your normal user; makepkg refuses to build as root")
+        for tool in ("makepkg", "pacman", "fakeroot"):
+            if not shutil.which(tool):
+                raise RuntimeError(f"required tool not found: {tool}")
+        self.root_method()  # raises with install instructions if nothing can escalate
+
+        self.set_status(f"Preparing {pkg} ...")
+        work = tempfile.mkdtemp(prefix=f"{pkg}-", dir=self.cache_dir())
+        self.build_dir = work
+        self.log(f"=== {label} ({pkg}) ===")
+        self.log(f"work directory: {work}")
+
+        tarball = os.path.join(work, f"{pkg}.tar.gz")
+        self.fetch(SNAPSHOT.format(pkg=pkg), tarball)
+
+        self.log("extracting PKGBUILD")
+        with tarfile.open(tarball) as tf:
+            try:
+                tf.extractall(work, filter="data")
+            except TypeError:  # python < 3.12
+                tf.extractall(work)
+        srcdir = os.path.join(work, pkg)
+        if not os.path.isdir(srcdir):
+            raise RuntimeError("unexpected snapshot layout")
+
+        missing = self.missing_deps(self.deps_from_srcinfo(srcdir))
+        if missing:
+            self.log("installing missing dependencies: " + " ".join(missing))
+            if self.execute(["pacman", "-S", "--needed", "--asdeps", "--noconfirm", *missing],
+                            as_root=True):
+                raise RuntimeError("installing dependencies failed")
+
+        self.log("running makepkg (downloads Brave, no compiler needed) ...")
+        if self.execute(["makepkg", "-f", "--noconfirm", "--noprogressbar"], cwd=srcdir):
+            raise RuntimeError("makepkg failed, see the log above")
+
+        built = [
+            path
+            for path in glob.glob(os.path.join(srcdir, "*.pkg.tar.*"))
+            if not path.endswith((".sig", ".part"))
+        ]
+        if not built:
+            raise RuntimeError("makepkg produced no package file")
+        pkgfile = max(built, key=os.path.getmtime)
+
+        self.log(f"installing {os.path.basename(pkgfile)} as root ...")
+        if self.execute(["pacman", "-U", "--noconfirm", pkgfile], as_root=True):
+            raise RuntimeError("pacman -U failed")
+
+        shutil.rmtree(work, ignore_errors=True)
+        self.build_dir = None
+        self.log("installed. Start it from your application menu.")
+
+    def do_uninstall(self):
+        pkg = self.current()[0]
+        if installed_version(pkg) is None:
+            self.log(f"{pkg} is not installed")
+            return
+        self.set_status(f"Removing {pkg} ...")
+        if self.execute(["pacman", "-Rns", "--noconfirm", pkg], as_root=True):
+            raise RuntimeError("pacman -R failed")
+        self.log("removed. Browser profiles in ~/.config/BraveSoftware are untouched.")
+
+
+def main():
+    if "--version" in sys.argv:
+        print(f"{APP_NAME} {APP_VERSION}")
+        return 0
+    self_test = "--self-test" in sys.argv
+    if self_test:
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication([arg for arg in sys.argv if arg != "--self-test"] or ["brave-aur-installer-qt"])
+    window = MainWindow()
+
+    if self_test:
+        missing = [
+            name
+            for name in (
+                "channel_box",
+                "custom_entry",
+                "add_btn",
+                "forget_btn",
+                "status_label",
+                "install_btn",
+                "remove_btn",
+                "about_btn",
+                "log_view",
+            )
+            if getattr(window, name, None) is None
+        ]
+        if missing:
+            print("self-test FAILED: never built " + ", ".join(missing), file=sys.stderr)
+            return 1
+        if window.channel_box.count() != len(window.channel_entries()):
+            print("self-test FAILED: channel combo is out of sync", file=sys.stderr)
+            return 1
+        print("self-test OK: window, channel combo and custom-package row built")
+        return 0
+
+    server = serve_single_instance(window)
+    if server is None:
+        # Another copy is running: ask it to show itself, then leave quietly.
+        raise_running_instance()
+        print("brave-aur-installer is already running; raised its window")
+        return 0
+    window.server = server  # keep the socket alive for the window's lifetime
+
+    window.show()
+    window.check_package(window.current()[0])
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
