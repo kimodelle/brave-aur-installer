@@ -58,7 +58,7 @@ from PyQt6.QtWidgets import (
 )
 
 APP_NAME = "Brave from the AUR"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 REPO_URL = "https://github.com/kimodelle/brave-aur-installer"
 
 UA = f"brave-aur-installer/{APP_VERSION}"
@@ -82,9 +82,9 @@ TRANSLATIONS = {
         "Remove from list": "Aus der Liste entfernen",
         "Uninstall": "Deinstallieren",
         "About": "Über",
-        "{pkg} (custom)": "{pkg} (eigenes)",
-        "Build & install": "Bauen und installieren",
-        "Rebuild / update": "Neu bauen/aktualisieren",
+        "{pkg} (custom)": "{pkg} (eigenes Paket)",
+        "Build & install": "Erstellen und installieren",
+        "Rebuild / update": "Neu erstellen/aktualisieren",
         "Update to {latest}": "Aktualisieren auf {latest}",
         # status line
         "Type the name of an AUR package first.":
@@ -93,39 +93,40 @@ TRANSLATIONS = {
             "Paketnamen dürfen nur Buchstaben, Ziffern und @ . _ + - enthalten.",
         "{name} is already in the list.": "{name} steht bereits in der Liste.",
         "{pkg} is a built-in channel and stays in the list.":
-            "{pkg} ist ein fester Kanal und bleibt in der Liste.",
+            "{pkg} ist ein eingebauter Kanal und bleibt in der Liste.",
         "{pkg} was not found in the AUR; check the name.":
             "{pkg} wurde im AUR nicht gefunden; bitte den Namen prüfen.",
         "Checking {pkg} ...": "{pkg} wird geprüft…",
         "{pkg} is not installed.": "{pkg} ist nicht installiert.",
-        " The AUR has {latest}.": " Das AUR hat {latest}.",
+        " The AUR has {latest}.": " Im AUR ist {latest} verfügbar.",
         "Preparing {pkg} ...": "{pkg} wird vorbereitet…",
         "Removing {pkg} ...": "{pkg} wird entfernt…",
         "Failed: {exc}": "Fehlgeschlagen: {exc}",
         # log pane
         "could not save the package list: {exc}":
-            "Paketliste konnte nicht gespeichert werden: {exc}",
+            "Die Paketliste konnte nicht gespeichert werden: {exc}",
         "'{name}' is not a valid AUR package name":
             "„{name}“ ist kein gültiger AUR-Paketname",
-        "added {name} from the AUR": "{name} aus dem AUR hinzugefügt",
+        "added {name} from the AUR": "{name} wurde aus dem AUR hinzugefügt",
         "removed {pkg} from the list; the package itself is untouched":
-            "{pkg} aus der Liste entfernt; das Paket selbst bleibt unangetastet",
+            "{pkg} wurde aus der Liste entfernt; das Paket selbst bleibt unangetastet",
         "could not read the installed version of {pkg}":
-            "installierte Version von {pkg} konnte nicht gelesen werden",
-        "update check failed for {pkg}": "Update-Prüfung für {pkg} fehlgeschlagen",
+            "Die installierte Version von {pkg} konnte nicht gelesen werden.",
+        "update check failed for {pkg}":
+            "Aktualisierungsprüfung für {pkg} fehlgeschlagen",
         "{pkg} is not in the AUR (or the name is wrong)":
             "{pkg} ist nicht im AUR (oder der Name ist falsch)",
         "{pkg}: the AUR has {latest}, you have {version}":
-            "{pkg}: das AUR hat {latest}, installiert ist {version}",
+            "{pkg}: im AUR ist {latest} verfügbar, installiert ist {version}",
         "{pkg}: AUR version {latest}, nothing newer":
             "{pkg}: AUR-Version {latest}, nichts Neueres",
         "ERROR: {exc}": "FEHLER: {exc}",
         "build directory kept for inspection: {path}":
-            "Bauverzeichnis zur Prüfung behalten: {path}",
+            "Erstellungsverzeichnis bleibt zur Prüfung erhalten: {path}",
         "[terminated by signal {rc}]": "[durch Signal {rc} beendet]",
-        "[exit code {rc}]": "[Exit-Code {rc}]",
-        "downloading {url}": "Lade {url} herunter",
-        "extracting PKGBUILD": "Entpacke PKGBUILD",
+        "[exit code {rc}]": "[Rückgabewert {rc}]",
+        "downloading {url}": "{url} wird heruntergeladen",
+        "extracting PKGBUILD": "PKGBUILD wird entpackt",
         "running makepkg (downloads Brave, no compiler needed) ...":
             "makepkg wird ausgeführt (lädt Brave herunter, kein Compiler nötig)…",
         "installing {pkgfile} as root ...": "{pkgfile} wird als root installiert…",
@@ -140,10 +141,11 @@ TRANSLATIONS = {
         # errors
         "authentication cancelled": "Authentifizierung abgebrochen",
         "download failed (network or AUR unavailable)":
-            "Download fehlgeschlagen (Netzwerk oder AUR nicht erreichbar)",
-        "unexpected snapshot layout": "Unerwarteter Aufbau des Schnappschusses",
+            "Herunterladen fehlgeschlagen (Netzwerk oder AUR nicht erreichbar)",
+        "unexpected snapshot layout":
+            "Unerwartete Struktur des entpackten AUR-Pakets",
         "installing dependencies failed":
-            "Installieren der Abhängigkeiten fehlgeschlagen",
+            "Installation der Abhängigkeiten fehlgeschlagen",
         "makepkg failed, see the log above":
             "makepkg fehlgeschlagen, siehe Protokoll oben",
         "makepkg produced no package file": "makepkg hat keine Paketdatei erzeugt",
@@ -151,11 +153,12 @@ TRANSLATIONS = {
         "pacman -R failed": "pacman -R fehlgeschlagen",
         "required tool not found: {tool}": "benötigtes Programm nicht gefunden: {tool}",
         "run this as your normal user; makepkg refuses to build as root":
-            "Das Programm muss als normaler Benutzer laufen; makepkg baut nicht als root",
+            "Das Programm muss als normaler Benutzer laufen; makepkg lässt sich "
+            "nicht als root ausführen",
         "the password dialog never answered":
-            "der Passwortdialog hat nicht geantwortet",
+            "Der Passwortdialog hat nicht geantwortet.",
         "the password dialog failed: {exc}":
-            "der Passwortdialog ist gescheitert: {exc}",
+            "Der Passwortdialog ist fehlgeschlagen: {exc}",
         "sudo needs your password. It is kept in memory for this job only, "
         "so the second pacman step will not ask again.":
             "sudo benötigt Ihr Passwort. Es bleibt nur für diesen Vorgang im "
@@ -163,7 +166,8 @@ TRANSLATIONS = {
         "no polkit agent is running in this session, so pkexec cannot "
         "ask for a password; using sudo with an in-window password dialog":
             "In dieser Sitzung läuft kein polkit-Agent, pkexec kann also kein "
-            "Passwort erfragen; stattdessen sudo mit Passwortdialog im Fenster",
+            "Passwort erfragen; stattdessen wird sudo mit einem Passwortdialog "
+            "im Fenster verwendet",
         "pkexec could not authenticate: no polkit agent in this session, "
         "dialog dismissed, or not authorized":
             "pkexec konnte sich nicht authentifizieren: kein polkit-Agent in "
@@ -178,7 +182,7 @@ TRANSLATIONS = {
         "  polkit + an agent       pacman -S polkit polkit-kde-agent\n"
         "  (agent alternatives: polkit-gnome, mate-polkit, lxqt-policykit, xfce-polkit)":
             "Es gibt keine Möglichkeit, pacman als root auszuführen.\n"
-            "Installieren Sie eines von beidem:\n"
+            "Installieren Sie eines von beiden:\n"
             "  sudo                    pacman -S sudo\n"
             "  polkit + ein Agent      pacman -S polkit polkit-kde-agent\n"
             "  (Agent-Alternativen: polkit-gnome, mate-polkit, lxqt-policykit, xfce-polkit)",
@@ -192,7 +196,7 @@ TRANSLATIONS = {
         "through pkexec (password via your desktop's polkit agent), or through "
         "sudo with a password dialog in this window when no agent is running. "
         "Any AUR package can be added by name and is remembered for next time.":
-            "Baut das PKGBUILD lokal aus dem AUR. Die beiden pacman-Schritte "
+            "Das PKGBUILD wird lokal aus dem AUR erstellt. Die beiden pacman-Schritte "
             "laufen über pkexec (Passwort über den polkit-Agent Ihrer "
             "Desktop-Umgebung) oder über sudo mit einem Passwortdialog in "
             "diesem Fenster, wenn kein Agent läuft. Jedes AUR-Paket lässt sich "
@@ -201,7 +205,7 @@ TRANSLATIONS = {
         "makepkg and pacman, without an AUR helper. The two root steps go "
         "through pkexec, or through sudo with a password dialog in the "
         "window when no polkit agent is running. MIT licensed.":
-            "Lädt Brave-Pakete aus dem AUR herunter, baut sie und installiert "
+            "Lädt Brave-Pakete aus dem AUR herunter, erstellt sie und installiert "
             "sie mit makepkg und pacman, ganz ohne AUR-Helfer. Die beiden "
             "Root-Schritte laufen über pkexec oder, wenn kein polkit-Agent "
             "läuft, über sudo mit einem Passwortdialog im Fenster. MIT-Lizenz.",
