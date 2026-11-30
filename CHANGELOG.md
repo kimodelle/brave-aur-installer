@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-11-30
+
+### Added
+
+- A single-file PyQt6 window that downloads the AUR snapshot, installs missing
+  dependencies, runs `makepkg` as the user and installs the built package with
+  `pacman -U`, so no AUR helper is needed.
+- Built-in channels for Brave stable, beta and nightly (`brave-bin`,
+  `brave-beta-bin`, `brave-nightly-bin`), with the newest AUR version shown and
+  an *Update to …* button when it differs from what is installed.
+- Custom AUR packages by name: validated, checked against the AUR, de-duplicated
+  and remembered in `~/.config/brave-aur-installer/packages.json`.
+- Root escalation through `pkexec` when a polkit agent answers, falling back to
+  `sudo` with an in-window password dialog; the password is cached for the job
+  only, so the second `pacman` step does not ask again.
+- Uninstall and rebuild from the same window, and a terminal pane showing every
+  command and its output.
+- Single-instance behaviour: a second launch raises the window that is already
+  open, and a socket left behind by a crash is reclaimed.
+- Background AUR and `pacman -Q` checks, so the window opens and repaints
+  without waiting on the network or a subprocess.
+- An About box showing the version and linking this repository, plus
+  `--version` on the command line.
+- `PKGBUILD`, `.SRCINFO` and a desktop entry, packaged as
+  `brave-aur-installer-1.0.0-1-any.pkg.tar.zst`.
+
+[1.0.0]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.0.0
