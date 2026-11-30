@@ -58,7 +58,7 @@ from PyQt6.QtWidgets import (
 )
 
 APP_NAME = "Brave from the AUR"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 REPO_URL = "https://github.com/kimodelle/brave-aur-installer"
 
 UA = f"brave-aur-installer/{APP_VERSION}"
@@ -79,34 +79,34 @@ TRANSLATIONS = {
         "Add AUR package": "AUR-Paket hinzufügen",
         "package name, e.g. brave-origin-bin": "Paketname, z. B. brave-origin-bin",
         "Add": "Hinzufügen",
-        "Remove from list": "Aus Liste entfernen",
+        "Remove from list": "Aus der Liste entfernen",
         "Uninstall": "Deinstallieren",
         "About": "Über",
         "{pkg} (custom)": "{pkg} (eigenes)",
         "Build & install": "Bauen und installieren",
-        "Rebuild / update": "Neu bauen / aktualisieren",
+        "Rebuild / update": "Neu bauen/aktualisieren",
         "Update to {latest}": "Aktualisieren auf {latest}",
         # status line
         "Type the name of an AUR package first.":
-            "Gib zuerst den Namen eines AUR-Pakets ein.",
+            "Bitte zuerst den Namen eines AUR-Pakets eingeben.",
         "Package names use letters, digits and @ . _ + - only.":
             "Paketnamen dürfen nur Buchstaben, Ziffern und @ . _ + - enthalten.",
         "{name} is already in the list.": "{name} steht bereits in der Liste.",
         "{pkg} is a built-in channel and stays in the list.":
             "{pkg} ist ein fester Kanal und bleibt in der Liste.",
         "{pkg} was not found in the AUR; check the name.":
-            "{pkg} wurde im AUR nicht gefunden; prüfe den Namen.",
-        "Checking {pkg} ...": "Prüfe {pkg} …",
+            "{pkg} wurde im AUR nicht gefunden; bitte den Namen prüfen.",
+        "Checking {pkg} ...": "{pkg} wird geprüft…",
         "{pkg} is not installed.": "{pkg} ist nicht installiert.",
         " The AUR has {latest}.": " Das AUR hat {latest}.",
-        "Preparing {pkg} ...": "Bereite {pkg} vor …",
-        "Removing {pkg} ...": "Entferne {pkg} …",
+        "Preparing {pkg} ...": "{pkg} wird vorbereitet…",
+        "Removing {pkg} ...": "{pkg} wird entfernt…",
         "Failed: {exc}": "Fehlgeschlagen: {exc}",
         # log pane
         "could not save the package list: {exc}":
             "Paketliste konnte nicht gespeichert werden: {exc}",
         "'{name}' is not a valid AUR package name":
-            "'{name}' ist kein gültiger AUR-Paketname",
+            "„{name}“ ist kein gültiger AUR-Paketname",
         "added {name} from the AUR": "{name} aus dem AUR hinzugefügt",
         "removed {pkg} from the list; the package itself is untouched":
             "{pkg} aus der Liste entfernt; das Paket selbst bleibt unangetastet",
@@ -127,13 +127,13 @@ TRANSLATIONS = {
         "downloading {url}": "Lade {url} herunter",
         "extracting PKGBUILD": "Entpacke PKGBUILD",
         "running makepkg (downloads Brave, no compiler needed) ...":
-            "Führe makepkg aus (lädt Brave herunter, kein Compiler nötig) …",
-        "installing {pkgfile} as root ...": "Installiere {pkgfile} als root …",
+            "makepkg wird ausgeführt (lädt Brave herunter, kein Compiler nötig)…",
+        "installing {pkgfile} as root ...": "{pkgfile} wird als root installiert…",
         "installing missing dependencies: {deps}":
-            "Installiere fehlende Abhängigkeiten: {deps}",
+            "Fehlende Abhängigkeiten werden installiert: {deps}",
         "work directory: {work}": "Arbeitsverzeichnis: {work}",
         "installed. Start it from your application menu.":
-            "Installiert. Starte es aus dem Anwendungsmenü.",
+            "Installiert. Das Programm steht nun im Anwendungsmenü bereit.",
         "{pkg} is not installed": "{pkg} ist nicht installiert",
         "removed. Browser profiles in ~/.config/BraveSoftware are untouched.":
             "Entfernt. Browserprofile in ~/.config/BraveSoftware bleiben unberührt.",
@@ -151,14 +151,14 @@ TRANSLATIONS = {
         "pacman -R failed": "pacman -R fehlgeschlagen",
         "required tool not found: {tool}": "benötigtes Programm nicht gefunden: {tool}",
         "run this as your normal user; makepkg refuses to build as root":
-            "Starte das als normaler Benutzer; makepkg baut nicht als root",
+            "Das Programm muss als normaler Benutzer laufen; makepkg baut nicht als root",
         "the password dialog never answered":
             "der Passwortdialog hat nicht geantwortet",
         "the password dialog failed: {exc}":
             "der Passwortdialog ist gescheitert: {exc}",
         "sudo needs your password. It is kept in memory for this job only, "
         "so the second pacman step will not ask again.":
-            "sudo braucht dein Passwort. Es bleibt nur für diesen Vorgang im "
+            "sudo benötigt Ihr Passwort. Es bleibt nur für diesen Vorgang im "
             "Speicher, der zweite pacman-Schritt fragt also nicht erneut.",
         "no polkit agent is running in this session, so pkexec cannot "
         "ask for a password; using sudo with an in-window password dialog":
@@ -169,7 +169,7 @@ TRANSLATIONS = {
             "pkexec konnte sich nicht authentifizieren: kein polkit-Agent in "
             "dieser Sitzung, Dialog abgebrochen oder nicht berechtigt",
         "falling back to sudo with an in-window password dialog":
-            "wechsle zu sudo mit Passwortdialog im Fenster",
+            "stattdessen wird sudo mit Passwortdialog im Fenster verwendet",
         "sudo did not accept that password; it will be asked for again":
             "sudo hat das Passwort nicht akzeptiert; es wird erneut gefragt",
         "No way to run pacman as root is available.\n"
@@ -178,14 +178,14 @@ TRANSLATIONS = {
         "  polkit + an agent       pacman -S polkit polkit-kde-agent\n"
         "  (agent alternatives: polkit-gnome, mate-polkit, lxqt-policykit, xfce-polkit)":
             "Es gibt keine Möglichkeit, pacman als root auszuführen.\n"
-            "Installiere eines von beidem:\n"
+            "Installieren Sie eines von beidem:\n"
             "  sudo                    pacman -S sudo\n"
             "  polkit + ein Agent      pacman -S polkit polkit-kde-agent\n"
             "  (Agent-Alternativen: polkit-gnome, mate-polkit, lxqt-policykit, xfce-polkit)",
         # dialogs and the note under the log pane
         "About {name}": "Über {name}",
         "Authentication required": "Authentifizierung erforderlich",
-        "Authenticate": "Anmelden",
+        "Authenticate": "Authentifizieren",
         "Cancel": "Abbrechen",
         "Close": "Schließen",
         "Builds the PKGBUILD from the AUR locally. The two pacman steps run "
@@ -193,7 +193,7 @@ TRANSLATIONS = {
         "sudo with a password dialog in this window when no agent is running. "
         "Any AUR package can be added by name and is remembered for next time.":
             "Baut das PKGBUILD lokal aus dem AUR. Die beiden pacman-Schritte "
-            "laufen über pkexec (Passwort über den polkit-Agent deiner "
+            "laufen über pkexec (Passwort über den polkit-Agent Ihrer "
             "Desktop-Umgebung) oder über sudo mit einem Passwortdialog in "
             "diesem Fenster, wenn kein Agent läuft. Jedes AUR-Paket lässt sich "
             "per Namen hinzufügen und bleibt für das nächste Mal gespeichert.",
