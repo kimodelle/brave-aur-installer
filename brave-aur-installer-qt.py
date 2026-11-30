@@ -66,6 +66,199 @@ SNAPSHOT = "https://aur.archlinux.org/cgit/aur.git/snapshot/{pkg}.tar.gz"
 AUR_RPC = "https://aur.archlinux.org/rpc/v5/info?arg[]={pkg}"
 SERVER_NAME = "brave-aur-installer-qt"   # single-instance socket
 
+# ------------------------------------------------------------ translations
+# Every user-facing string is written once, in English, and looked up here.
+# Placeholders are kept verbatim so a translation takes the same fields as its
+# English original. English is the fallback: a missing key shows the original.
+TRANSLATIONS = {
+    "de": {
+        # window chrome
+        "Brave from the AUR": "Brave aus dem AUR",
+        "Channel": "Kanal",
+        "Brave - stable": "Brave – stabil",
+        "Add AUR package": "AUR-Paket hinzufügen",
+        "package name, e.g. brave-origin-bin": "Paketname, z. B. brave-origin-bin",
+        "Add": "Hinzufügen",
+        "Remove from list": "Aus Liste entfernen",
+        "Uninstall": "Deinstallieren",
+        "About": "Über",
+        "{pkg} (custom)": "{pkg} (eigenes)",
+        "Build & install": "Bauen und installieren",
+        "Rebuild / update": "Neu bauen / aktualisieren",
+        "Update to {latest}": "Aktualisieren auf {latest}",
+        # status line
+        "Type the name of an AUR package first.":
+            "Gib zuerst den Namen eines AUR-Pakets ein.",
+        "Package names use letters, digits and @ . _ + - only.":
+            "Paketnamen dürfen nur Buchstaben, Ziffern und @ . _ + - enthalten.",
+        "{name} is already in the list.": "{name} steht bereits in der Liste.",
+        "{pkg} is a built-in channel and stays in the list.":
+            "{pkg} ist ein fester Kanal und bleibt in der Liste.",
+        "{pkg} was not found in the AUR; check the name.":
+            "{pkg} wurde im AUR nicht gefunden; prüfe den Namen.",
+        "Checking {pkg} ...": "Prüfe {pkg} …",
+        "{pkg} is not installed.": "{pkg} ist nicht installiert.",
+        " The AUR has {latest}.": " Das AUR hat {latest}.",
+        "Preparing {pkg} ...": "Bereite {pkg} vor …",
+        "Removing {pkg} ...": "Entferne {pkg} …",
+        "Failed: {exc}": "Fehlgeschlagen: {exc}",
+        # log pane
+        "could not save the package list: {exc}":
+            "Paketliste konnte nicht gespeichert werden: {exc}",
+        "'{name}' is not a valid AUR package name":
+            "'{name}' ist kein gültiger AUR-Paketname",
+        "added {name} from the AUR": "{name} aus dem AUR hinzugefügt",
+        "removed {pkg} from the list; the package itself is untouched":
+            "{pkg} aus der Liste entfernt; das Paket selbst bleibt unangetastet",
+        "could not read the installed version of {pkg}":
+            "installierte Version von {pkg} konnte nicht gelesen werden",
+        "update check failed for {pkg}": "Update-Prüfung für {pkg} fehlgeschlagen",
+        "{pkg} is not in the AUR (or the name is wrong)":
+            "{pkg} ist nicht im AUR (oder der Name ist falsch)",
+        "{pkg}: the AUR has {latest}, you have {version}":
+            "{pkg}: das AUR hat {latest}, installiert ist {version}",
+        "{pkg}: AUR version {latest}, nothing newer":
+            "{pkg}: AUR-Version {latest}, nichts Neueres",
+        "ERROR: {exc}": "FEHLER: {exc}",
+        "build directory kept for inspection: {path}":
+            "Bauverzeichnis zur Prüfung behalten: {path}",
+        "[terminated by signal {rc}]": "[durch Signal {rc} beendet]",
+        "[exit code {rc}]": "[Exit-Code {rc}]",
+        "downloading {url}": "Lade {url} herunter",
+        "extracting PKGBUILD": "Entpacke PKGBUILD",
+        "running makepkg (downloads Brave, no compiler needed) ...":
+            "Führe makepkg aus (lädt Brave herunter, kein Compiler nötig) …",
+        "installing {pkgfile} as root ...": "Installiere {pkgfile} als root …",
+        "installing missing dependencies: {deps}":
+            "Installiere fehlende Abhängigkeiten: {deps}",
+        "work directory: {work}": "Arbeitsverzeichnis: {work}",
+        "installed. Start it from your application menu.":
+            "Installiert. Starte es aus dem Anwendungsmenü.",
+        "{pkg} is not installed": "{pkg} ist nicht installiert",
+        "removed. Browser profiles in ~/.config/BraveSoftware are untouched.":
+            "Entfernt. Browserprofile in ~/.config/BraveSoftware bleiben unberührt.",
+        # errors
+        "authentication cancelled": "Authentifizierung abgebrochen",
+        "download failed (network or AUR unavailable)":
+            "Download fehlgeschlagen (Netzwerk oder AUR nicht erreichbar)",
+        "unexpected snapshot layout": "Unerwarteter Aufbau des Schnappschusses",
+        "installing dependencies failed":
+            "Installieren der Abhängigkeiten fehlgeschlagen",
+        "makepkg failed, see the log above":
+            "makepkg fehlgeschlagen, siehe Protokoll oben",
+        "makepkg produced no package file": "makepkg hat keine Paketdatei erzeugt",
+        "pacman -U failed": "pacman -U fehlgeschlagen",
+        "pacman -R failed": "pacman -R fehlgeschlagen",
+        "required tool not found: {tool}": "benötigtes Programm nicht gefunden: {tool}",
+        "run this as your normal user; makepkg refuses to build as root":
+            "Starte das als normaler Benutzer; makepkg baut nicht als root",
+        "the password dialog never answered":
+            "der Passwortdialog hat nicht geantwortet",
+        "the password dialog failed: {exc}":
+            "der Passwortdialog ist gescheitert: {exc}",
+        "sudo needs your password. It is kept in memory for this job only, "
+        "so the second pacman step will not ask again.":
+            "sudo braucht dein Passwort. Es bleibt nur für diesen Vorgang im "
+            "Speicher, der zweite pacman-Schritt fragt also nicht erneut.",
+        "no polkit agent is running in this session, so pkexec cannot "
+        "ask for a password; using sudo with an in-window password dialog":
+            "In dieser Sitzung läuft kein polkit-Agent, pkexec kann also kein "
+            "Passwort erfragen; stattdessen sudo mit Passwortdialog im Fenster",
+        "pkexec could not authenticate: no polkit agent in this session, "
+        "dialog dismissed, or not authorized":
+            "pkexec konnte sich nicht authentifizieren: kein polkit-Agent in "
+            "dieser Sitzung, Dialog abgebrochen oder nicht berechtigt",
+        "falling back to sudo with an in-window password dialog":
+            "wechsle zu sudo mit Passwortdialog im Fenster",
+        "sudo did not accept that password; it will be asked for again":
+            "sudo hat das Passwort nicht akzeptiert; es wird erneut gefragt",
+        "No way to run pacman as root is available.\n"
+        "Install either:\n"
+        "  sudo                    pacman -S sudo\n"
+        "  polkit + an agent       pacman -S polkit polkit-kde-agent\n"
+        "  (agent alternatives: polkit-gnome, mate-polkit, lxqt-policykit, xfce-polkit)":
+            "Es gibt keine Möglichkeit, pacman als root auszuführen.\n"
+            "Installiere eines von beidem:\n"
+            "  sudo                    pacman -S sudo\n"
+            "  polkit + ein Agent      pacman -S polkit polkit-kde-agent\n"
+            "  (Agent-Alternativen: polkit-gnome, mate-polkit, lxqt-policykit, xfce-polkit)",
+        # dialogs and the note under the log pane
+        "About {name}": "Über {name}",
+        "Authentication required": "Authentifizierung erforderlich",
+        "Authenticate": "Anmelden",
+        "Cancel": "Abbrechen",
+        "Close": "Schließen",
+        "Builds the PKGBUILD from the AUR locally. The two pacman steps run "
+        "through pkexec (password via your desktop's polkit agent), or through "
+        "sudo with a password dialog in this window when no agent is running. "
+        "Any AUR package can be added by name and is remembered for next time.":
+            "Baut das PKGBUILD lokal aus dem AUR. Die beiden pacman-Schritte "
+            "laufen über pkexec (Passwort über den polkit-Agent deiner "
+            "Desktop-Umgebung) oder über sudo mit einem Passwortdialog in "
+            "diesem Fenster, wenn kein Agent läuft. Jedes AUR-Paket lässt sich "
+            "per Namen hinzufügen und bleibt für das nächste Mal gespeichert.",
+        "Downloads, builds and installs Brave packages from the AUR with "
+        "makepkg and pacman, without an AUR helper. The two root steps go "
+        "through pkexec, or through sudo with a password dialog in the "
+        "window when no polkit agent is running. MIT licensed.":
+            "Lädt Brave-Pakete aus dem AUR herunter, baut sie und installiert "
+            "sie mit makepkg und pacman, ganz ohne AUR-Helfer. Die beiden "
+            "Root-Schritte laufen über pkexec oder, wenn kein polkit-Agent "
+            "läuft, über sudo mit einem Passwortdialog im Fenster. MIT-Lizenz.",
+    },
+}
+
+
+def normalize_language(tag):
+    """'de_DE.UTF-8' -> 'de'; None when that language has no translation."""
+    code = re.split(r"[._@]", (tag or "").strip().lower())[0]
+    return code if code in TRANSLATIONS else None
+
+
+def detect_language(argv):
+    """--lang wins, then the usual locale variables (LANGUAGE is a list)."""
+    for index, arg in enumerate(argv):
+        if arg == "--lang":
+            return normalize_language(argv[index + 1]) if index + 1 < len(argv) else None
+        if arg.startswith("--lang="):
+            return normalize_language(arg.partition("=")[2])
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
+        for tag in (os.environ.get(var) or "").split(":"):
+            code = normalize_language(tag)
+            if code:
+                return code
+    return None
+
+
+def strip_language_args(argv):
+    """Drop --lang <code> / --lang=<code> so Qt never sees them."""
+    kept = []
+    skip = False
+    for arg in argv:
+        if skip:
+            skip = False
+            continue
+        if arg == "--lang":
+            skip = True
+            continue
+        if arg.startswith("--lang="):
+            continue
+        kept.append(arg)
+    return kept
+
+
+APP_LANGUAGE = detect_language(sys.argv)
+
+
+def _(text):
+    """The text in the user's language, or the English original."""
+    return TRANSLATIONS[APP_LANGUAGE].get(text, text) if APP_LANGUAGE else text
+
+
+def _f(template, **fields):
+    """Translate a string with placeholders, then fill them in."""
+    return _(template).format(**fields)
+
 CHANNELS = (
     ("brave-bin", "Brave - stable"),
     ("brave-beta-bin", "Brave Beta"),
@@ -77,7 +270,7 @@ BUILTIN_PACKAGES = frozenset(pkg for pkg, _ in CHANNELS)
 # AUR package names: letters, digits and @ . _ + - only.
 PACKAGE_NAME_RE = re.compile(r"[a-zA-Z0-9@._+-]{1,255}\Z")
 
-AUTH_HELP = (
+AUTH_HELP = _(
     "No way to run pacman as root is available.\n"
     "Install either:\n"
     "  sudo                    pacman -S sudo\n"
@@ -275,7 +468,7 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- UI
     def build_ui(self):
-        self.setWindowTitle(APP_NAME)
+        self.setWindowTitle(_(APP_NAME))
         self.resize(760, 560)
 
         central = QWidget()
@@ -285,7 +478,7 @@ class MainWindow(QMainWindow):
         box.setSpacing(10)
 
         picker = QHBoxLayout()
-        picker.addWidget(QLabel("Channel"))
+        picker.addWidget(QLabel(_("Channel")))
         self.channel_box = QComboBox()
         for pkg, label in self.channel_entries():
             self.channel_box.addItem(label, pkg)
@@ -295,15 +488,15 @@ class MainWindow(QMainWindow):
         box.addLayout(picker)
 
         custom = QHBoxLayout()
-        custom.addWidget(QLabel("Add AUR package"))
+        custom.addWidget(QLabel(_("Add AUR package")))
         self.custom_entry = QLineEdit()
-        self.custom_entry.setPlaceholderText("package name, e.g. brave-origin-bin")
+        self.custom_entry.setPlaceholderText(_("package name, e.g. brave-origin-bin"))
         self.custom_entry.returnPressed.connect(self.add_custom_package)
         custom.addWidget(self.custom_entry, 1)
-        self.add_btn = QPushButton("Add")
+        self.add_btn = QPushButton(_("Add"))
         self.add_btn.clicked.connect(self.add_custom_package)
         custom.addWidget(self.add_btn)
-        self.forget_btn = QPushButton("Remove from list")
+        self.forget_btn = QPushButton(_("Remove from list"))
         self.forget_btn.setEnabled(False)
         self.forget_btn.clicked.connect(self.forget_custom_package)
         custom.addWidget(self.forget_btn)
@@ -318,7 +511,7 @@ class MainWindow(QMainWindow):
         self.install_btn = QPushButton()
         self.install_btn.setDefault(True)
         self.install_btn.clicked.connect(lambda *_: self.start(self.do_install))
-        self.remove_btn = QPushButton("Uninstall")
+        self.remove_btn = QPushButton(_("Uninstall"))
         self.remove_btn.clicked.connect(lambda *_: self.start(self.do_uninstall))
         self.spinner = QProgressBar()
         self.spinner.setRange(0, 0)          # indeterminate
@@ -329,7 +522,7 @@ class MainWindow(QMainWindow):
         actions.addWidget(self.remove_btn)
         actions.addWidget(self.spinner)
         actions.addStretch(1)
-        self.about_btn = QPushButton("About")
+        self.about_btn = QPushButton(_("About"))
         self.about_btn.setFlat(True)
         self.about_btn.clicked.connect(lambda *_: self.show_about())
         actions.addWidget(self.about_btn)
@@ -345,10 +538,12 @@ class MainWindow(QMainWindow):
         box.addWidget(self.log_view, 1)
 
         note = QLabel(
-            "Builds the PKGBUILD from the AUR locally. The two pacman steps run "
-            "through pkexec (password via your desktop's polkit agent), or through "
-            "sudo with a password dialog in this window when no agent is running. "
-            "Any AUR package can be added by name and is remembered for next time."
+            _(
+                "Builds the PKGBUILD from the AUR locally. The two pacman steps run "
+                "through pkexec (password via your desktop's polkit agent), or through "
+                "sudo with a password dialog in this window when no agent is running. "
+                "Any AUR package can be added by name and is remembered for next time."
+            )
         )
         note.setWordWrap(True)
         palette = note.palette()
@@ -362,7 +557,9 @@ class MainWindow(QMainWindow):
 
     def channel_entries(self):
         """Built-in channels followed by the custom packages, as (pkg, label)."""
-        return list(CHANNELS) + [(pkg, f"{pkg} (custom)") for pkg in self.custom]
+        return [(pkg, _(label)) for pkg, label in CHANNELS] + [
+            (pkg, _f("{pkg} (custom)", pkg=pkg)) for pkg in self.custom
+        ]
 
     def current(self):
         """The selected (package, label); the combo box is the only store."""
@@ -375,20 +572,22 @@ class MainWindow(QMainWindow):
     def about_dialog(self):
         """The About box, built on demand so its contents can be inspected."""
         dialog = QDialog(self)
-        dialog.setWindowTitle(f"About {APP_NAME}")
+        dialog.setWindowTitle(_f("About {name}", name=_(APP_NAME)))
         dialog.setModal(True)
         dialog.setMinimumWidth(480)
         layout = QVBoxLayout(dialog)
         layout.setSpacing(10)
 
-        heading = QLabel(f"<h3>{APP_NAME} {APP_VERSION}</h3>")
+        heading = QLabel(f"<h3>{_(APP_NAME)} {APP_VERSION}</h3>")
         layout.addWidget(heading)
 
         summary = QLabel(
-            "Downloads, builds and installs Brave packages from the AUR with "
-            "makepkg and pacman, without an AUR helper. The two root steps go "
-            "through pkexec, or through sudo with a password dialog in the "
-            "window when no polkit agent is running. MIT licensed."
+            _(
+                "Downloads, builds and installs Brave packages from the AUR with "
+                "makepkg and pacman, without an AUR helper. The two root steps go "
+                "through pkexec, or through sudo with a password dialog in the "
+                "window when no polkit agent is running. MIT licensed."
+            )
         )
         summary.setWordWrap(True)
         layout.addWidget(summary)
@@ -399,6 +598,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(link)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        # Qt's own translations are not installed on every system, so the
+        # standard buttons are labelled here instead of by Qt.
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText(_("Close"))
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
         return dialog
@@ -436,7 +638,7 @@ class MainWindow(QMainWindow):
                 json.dump({"custom": self.custom}, fh, indent=2)
                 fh.write("\n")
         except OSError as exc:
-            self.log(f"could not save the package list: {exc}")
+            self.log(_f("could not save the package list: {exc}", exc=exc))
 
     def rebuild_channels(self, select_pkg=None):
         """Rebuild the combo box from the built-in channels plus the custom ones."""
@@ -457,30 +659,30 @@ class MainWindow(QMainWindow):
     def add_custom_package(self):
         name = (self.custom_entry.text() or "").strip().lower()
         if not name:
-            self.set_status("Type the name of an AUR package first.")
+            self.set_status(_("Type the name of an AUR package first."))
             return
         if not PACKAGE_NAME_RE.fullmatch(name):
-            self.log(f"'{name}' is not a valid AUR package name")
-            self.set_status("Package names use letters, digits and @ . _ + - only.")
+            self.log(_f("'{name}' is not a valid AUR package name", name=name))
+            self.set_status(_("Package names use letters, digits and @ . _ + - only."))
             return
         if name in BUILTIN_PACKAGES or name in self.custom:
             self.rebuild_channels(select_pkg=name)
             self.custom_entry.setText("")
-            self.set_status(f"{name} is already in the list.")
+            self.set_status(_f("{name} is already in the list.", name=name))
             return
 
         self.custom.append(name)
         self.save_custom_packages()
         self.rebuild_channels(select_pkg=name)
         self.custom_entry.setText("")
-        self.log(f"added {name} from the AUR")
+        self.log(_f("added {name} from the AUR", name=name))
         self.refresh_state()
         self.check_package(name)
 
     def forget_custom_package(self):
         pkg = self.current()[0]
         if pkg in BUILTIN_PACKAGES:
-            self.set_status(f"{pkg} is a built-in channel and stays in the list.")
+            self.set_status(_f("{pkg} is a built-in channel and stays in the list.", pkg=pkg))
             return
         self.custom = [name for name in self.custom if name != pkg]
         self.aur_versions.pop(pkg, None)
@@ -489,7 +691,7 @@ class MainWindow(QMainWindow):
         self.newer.discard(pkg)
         self.save_custom_packages()
         self.rebuild_channels(select_pkg=CHANNELS[0][0])
-        self.log(f"removed {pkg} from the list; the package itself is untouched")
+        self.log(_f("removed {pkg} from the list; the package itself is untouched", pkg=pkg))
         self.refresh_state()
 
     # ------------------------------------------------------------ state
@@ -511,14 +713,14 @@ class MainWindow(QMainWindow):
         self.install_btn.setEnabled(not self.busy and not missing)
 
         if missing:
-            self.show_status(f"{pkg} was not found in the AUR; check the name.")
-            self.install_btn.setText("Build & install")
+            self.show_status(_f("{pkg} was not found in the AUR; check the name.", pkg=pkg))
+            self.install_btn.setText(_("Build & install"))
             self.remove_btn.setEnabled(bool(version) and not self.busy)
             return
 
         if pkg not in self.installed:
-            self.show_status(f"Checking {pkg} ...")
-            self.install_btn.setText("Build & install")
+            self.show_status(_f("Checking {pkg} ...", pkg=pkg))
+            self.install_btn.setText(_("Build & install"))
             self.remove_btn.setEnabled(False)
             return
 
@@ -527,16 +729,16 @@ class MainWindow(QMainWindow):
             # line stays quiet (and hidden) for a package that is present.
             self.show_status("")
             if newer:
-                self.install_btn.setText(f"Update to {latest}")
+                self.install_btn.setText(_f("Update to {latest}", latest=latest))
             else:
-                self.install_btn.setText("Rebuild / update")
+                self.install_btn.setText(_("Rebuild / update"))
             self.remove_btn.setEnabled(not self.busy)
         else:
-            status = f"{pkg} is not installed."
+            status = _f("{pkg} is not installed.", pkg=pkg)
             if latest:
-                status += f" The AUR has {latest}."
+                status += _f(" The AUR has {latest}.", latest=latest)
             self.show_status(status)
-            self.install_btn.setText("Build & install")
+            self.install_btn.setText(_("Build & install"))
             self.remove_btn.setEnabled(False)
 
     def channel_changed(self):
@@ -585,7 +787,7 @@ class MainWindow(QMainWindow):
             self.bridge.installed_result.emit(pkg, version, newer)
 
         self._background(("installed", pkg), work,
-                         f"could not read the installed version of {pkg}")
+                         _f("could not read the installed version of {pkg}", pkg=pkg))
 
     def start_update_check(self, pkg):
         """Ask the AUR for the newest version of pkg, off the GUI thread.
@@ -605,13 +807,16 @@ class MainWindow(QMainWindow):
             self.bridge.installed_result.emit(pkg, version, newer)
             self.bridge.aur_result.emit(pkg, latest)
             if not latest:
-                self.log(f"{pkg} is not in the AUR (or the name is wrong)")
+                self.log(_f("{pkg} is not in the AUR (or the name is wrong)", pkg=pkg))
             elif newer:
-                self.log(f"{pkg}: the AUR has {latest}, you have {version}")
+                self.log(_f("{pkg}: the AUR has {latest}, you have {version}",
+                            pkg=pkg, latest=latest, version=version))
             else:
-                self.log(f"{pkg}: AUR version {latest}, nothing newer")
+                self.log(_f("{pkg}: AUR version {latest}, nothing newer",
+                            pkg=pkg, latest=latest))
 
-        self._background(("aur", pkg), work, f"update check failed for {pkg}")
+        self._background(("aur", pkg), work,
+                         _f("update check failed for {pkg}", pkg=pkg))
 
     def apply_installed_result(self, pkg, version, newer):
         """GUI-thread side of the pacman query: record it, then repaint."""
@@ -671,10 +876,11 @@ class MainWindow(QMainWindow):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001 - shown in the window
-            self.log(f"ERROR: {exc}")
-            self.set_status(f"Failed: {exc}")
+            self.log(_f("ERROR: {exc}", exc=exc))
+            self.set_status(_f("Failed: {exc}", exc=exc))
             if self.build_dir and os.path.isdir(self.build_dir):
-                self.log(f"build directory kept for inspection: {self.build_dir}")
+                self.log(_f("build directory kept for inspection: {path}",
+                            path=self.build_dir))
         finally:
             self.sudo_secret = None  # the password lives only for this job
             self.bridge.finished.emit()
@@ -699,9 +905,11 @@ class MainWindow(QMainWindow):
         self._pw_event = event
         self.bridge.ask_password.emit(message)
         if not event.wait(600):
-            raise RuntimeError("the password dialog never answered")
+            raise RuntimeError(_("the password dialog never answered"))
         if holder.get("error"):
-            raise RuntimeError(f"the password dialog failed: {holder['error']}")
+            raise RuntimeError(
+                _f("the password dialog failed: {exc}", exc=holder["error"])
+            )
         return holder.get("password")
 
     def show_password_dialog(self, message):
@@ -709,7 +917,7 @@ class MainWindow(QMainWindow):
         holder = self._pw_holder
         try:
             dialog = QDialog(self)
-            dialog.setWindowTitle("Authentication required")
+            dialog.setWindowTitle(_("Authentication required"))
             dialog.setModal(True)
             dialog.setMinimumWidth(420)
             layout = QVBoxLayout(dialog)
@@ -723,7 +931,8 @@ class MainWindow(QMainWindow):
                 QDialogButtonBox.StandardButton.Ok
                 | QDialogButtonBox.StandardButton.Cancel
             )
-            buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Authenticate")
+            buttons.button(QDialogButtonBox.StandardButton.Ok).setText(_("Authenticate"))
+            buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(_("Cancel"))
             layout.addWidget(buttons)
             buttons.accepted.connect(dialog.accept)
             buttons.rejected.connect(dialog.reject)
@@ -749,8 +958,10 @@ class MainWindow(QMainWindow):
             self.root_method_name = "sudo"
             if have_pkexec:
                 self.log(
-                    "no polkit agent is running in this session, so pkexec cannot "
-                    "ask for a password; using sudo with an in-window password dialog"
+                    _(
+                        "no polkit agent is running in this session, so pkexec cannot "
+                        "ask for a password; using sudo with an in-window password dialog"
+                    )
                 )
         elif have_pkexec:
             self.root_method_name = "pkexec"  # no agent detected, but try anyway
@@ -770,8 +981,11 @@ class MainWindow(QMainWindow):
         if subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0:
             return None
         password = self.ask_password(
-            "sudo needs your password. It is kept in memory for this job only, "
-            "so the second pacman step will not ask again.\n\n" + " ".join(cmd)
+            _(
+                "sudo needs your password. It is kept in memory for this job only, "
+                "so the second pacman step will not ask again."
+            )
+            + "\n\n" + " ".join(cmd)
         )
         if not password:
             return False
@@ -791,17 +1005,19 @@ class MainWindow(QMainWindow):
         method = self.root_method()
         password = self.sudo_password(cmd) if method == "sudo" else None
         if password is False:
-            raise RuntimeError("authentication cancelled")
+            raise RuntimeError(_("authentication cancelled"))
         rc = self._spawn(cmd, cwd=cwd, method=method, password=password)
 
         if method == "pkexec" and rc in (126, 127):
             self.log(
-                "pkexec could not authenticate: no polkit agent in this session, "
-                "dialog dismissed, or not authorized"
+                _(
+                    "pkexec could not authenticate: no polkit agent in this session, "
+                    "dialog dismissed, or not authorized"
+                )
             )
             if shutil.which("sudo") is None:
                 raise RuntimeError(AUTH_HELP)
-            self.log("falling back to sudo with an in-window password dialog")
+            self.log(_("falling back to sudo with an in-window password dialog"))
             method = self.root_method_name = "sudo"
             password = self.sudo_password(cmd)
             if password is False:
@@ -810,7 +1026,7 @@ class MainWindow(QMainWindow):
 
         if method == "sudo" and self.sudo_rejected_password():
             self.sudo_secret = None
-            self.log("sudo did not accept that password; it will be asked for again")
+            self.log(_("sudo did not accept that password; it will be asked for again"))
         return rc
 
     def _spawn(self, cmd, cwd=None, method=None, password=None):
@@ -840,9 +1056,9 @@ class MainWindow(QMainWindow):
         self.last_output = "\n".join(tail)
         rc = proc.wait()
         if rc < 0:
-            self.log(f"[terminated by signal {-rc}]")
+            self.log(_f("[terminated by signal {rc}]", rc=-rc))
         elif rc:
-            self.log(f"[exit code {rc}]")
+            self.log(_f("[exit code {rc}]", rc=rc))
         return rc
 
     def cache_dir(self):
@@ -851,11 +1067,11 @@ class MainWindow(QMainWindow):
         return path
 
     def fetch(self, url, dest):
-        self.log(f"downloading {url}")
+        self.log(_f("downloading {url}", url=url))
         curl = shutil.which("curl")
         if curl:
             if self.execute([curl, "-fL", "--retry", "2", "-A", UA, "-o", dest, url]):
-                raise RuntimeError("download failed (network or AUR unavailable)")
+                raise RuntimeError(_("download failed (network or AUR unavailable)"))
             return
 
         req = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -890,22 +1106,22 @@ class MainWindow(QMainWindow):
     def do_install(self):
         pkg, label = self.current()
         if os.geteuid() == 0:
-            raise RuntimeError("run this as your normal user; makepkg refuses to build as root")
+            raise RuntimeError(_("run this as your normal user; makepkg refuses to build as root"))
         for tool in ("makepkg", "pacman", "fakeroot"):
             if not shutil.which(tool):
-                raise RuntimeError(f"required tool not found: {tool}")
+                raise RuntimeError(_f("required tool not found: {tool}", tool=tool))
         self.root_method()  # raises with install instructions if nothing can escalate
 
-        self.set_status(f"Preparing {pkg} ...")
+        self.set_status(_f("Preparing {pkg} ...", pkg=pkg))
         work = tempfile.mkdtemp(prefix=f"{pkg}-", dir=self.cache_dir())
         self.build_dir = work
         self.log(f"=== {label} ({pkg}) ===")
-        self.log(f"work directory: {work}")
+        self.log(_f("work directory: {work}", work=work))
 
         tarball = os.path.join(work, f"{pkg}.tar.gz")
         self.fetch(SNAPSHOT.format(pkg=pkg), tarball)
 
-        self.log("extracting PKGBUILD")
+        self.log(_("extracting PKGBUILD"))
         with tarfile.open(tarball) as tf:
             try:
                 tf.extractall(work, filter="data")
@@ -913,18 +1129,18 @@ class MainWindow(QMainWindow):
                 tf.extractall(work)
         srcdir = os.path.join(work, pkg)
         if not os.path.isdir(srcdir):
-            raise RuntimeError("unexpected snapshot layout")
+            raise RuntimeError(_("unexpected snapshot layout"))
 
         missing = self.missing_deps(self.deps_from_srcinfo(srcdir))
         if missing:
-            self.log("installing missing dependencies: " + " ".join(missing))
+            self.log(_f("installing missing dependencies: {deps}", deps=" ".join(missing)))
             if self.execute(["pacman", "-S", "--needed", "--asdeps", "--noconfirm", *missing],
                             as_root=True):
-                raise RuntimeError("installing dependencies failed")
+                raise RuntimeError(_("installing dependencies failed"))
 
-        self.log("running makepkg (downloads Brave, no compiler needed) ...")
+        self.log(_("running makepkg (downloads Brave, no compiler needed) ..."))
         if self.execute(["makepkg", "-f", "--noconfirm", "--noprogressbar"], cwd=srcdir):
-            raise RuntimeError("makepkg failed, see the log above")
+            raise RuntimeError(_("makepkg failed, see the log above"))
 
         built = [
             path
@@ -932,26 +1148,26 @@ class MainWindow(QMainWindow):
             if not path.endswith((".sig", ".part"))
         ]
         if not built:
-            raise RuntimeError("makepkg produced no package file")
+            raise RuntimeError(_("makepkg produced no package file"))
         pkgfile = max(built, key=os.path.getmtime)
 
-        self.log(f"installing {os.path.basename(pkgfile)} as root ...")
+        self.log(_f("installing {pkgfile} as root ...", pkgfile=os.path.basename(pkgfile)))
         if self.execute(["pacman", "-U", "--noconfirm", pkgfile], as_root=True):
-            raise RuntimeError("pacman -U failed")
+            raise RuntimeError(_("pacman -U failed"))
 
         shutil.rmtree(work, ignore_errors=True)
         self.build_dir = None
-        self.log("installed. Start it from your application menu.")
+        self.log(_("installed. Start it from your application menu."))
 
     def do_uninstall(self):
         pkg = self.current()[0]
         if installed_version(pkg) is None:
-            self.log(f"{pkg} is not installed")
+            self.log(_f("{pkg} is not installed", pkg=pkg))
             return
-        self.set_status(f"Removing {pkg} ...")
+        self.set_status(_f("Removing {pkg} ...", pkg=pkg))
         if self.execute(["pacman", "-Rns", "--noconfirm", pkg], as_root=True):
-            raise RuntimeError("pacman -R failed")
-        self.log("removed. Browser profiles in ~/.config/BraveSoftware are untouched.")
+            raise RuntimeError(_("pacman -R failed"))
+        self.log(_("removed. Browser profiles in ~/.config/BraveSoftware are untouched."))
 
 
 def main():
@@ -961,7 +1177,8 @@ def main():
     self_test = "--self-test" in sys.argv
     if self_test:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    app = QApplication([arg for arg in sys.argv if arg != "--self-test"] or ["brave-aur-installer-qt"])
+    args = [arg for arg in strip_language_args(sys.argv) if arg != "--self-test"]
+    app = QApplication(args or ["brave-aur-installer-qt"])
     window = MainWindow()
 
     if self_test:

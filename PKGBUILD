@@ -10,7 +10,7 @@ license=('MIT')
 depends=('python' 'python-pyqt6')
 source=("brave-aur-installer-qt.py"
         "brave-aur-installer.desktop")
-sha256sums=('2e1c74e7a9c725a550472d7b8dc1bc63a8ae4c4fccb7675d99c2864be69a2b44'
+sha256sums=('03753ad647995bb3c609abba63d98e6f61658f824928732d849628c18bd34664'
             '45de860b4008efc35fdb3cbea4e4372e2be07a4b9512f5cb1e652f2a538bc287')
 
 package() {

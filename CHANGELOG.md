@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- A German interface: labels, buttons, status lines, log messages and dialogs
+  are translated, picked from the system locale (`de`), overridable with
+  `--lang de` / `--lang en`, with English as the fallback.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
