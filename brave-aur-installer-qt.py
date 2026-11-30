@@ -24,6 +24,7 @@ window instead of opening a second one.
 Requires: python-pyqt6, base-devel, and either polkit with an agent or sudo.
 """
 
+import ast
 import glob
 import json
 import os
@@ -58,7 +59,7 @@ from PyQt6.QtWidgets import (
 )
 
 APP_NAME = "Brave from the AUR"
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.1.3"
 REPO_URL = "https://github.com/kimodelle/brave-aur-installer"
 
 UA = f"brave-aur-installer/{APP_VERSION}"
@@ -76,6 +77,9 @@ TRANSLATIONS = {
         "Brave from the AUR": "Brave aus dem AUR",
         "Channel": "Kanal",
         "Brave - stable": "Brave – stabil",
+        # product names: translated as themselves, so the gate sees them covered
+        "Brave Beta": "Brave Beta",
+        "Brave Nightly": "Brave Nightly",
         "Add AUR package": "AUR-Paket hinzufügen",
         "package name, e.g. brave-origin-bin": "Paketname, z. B. brave-origin-bin",
         "Add": "Hinzufügen",
@@ -270,6 +274,51 @@ CHANNELS = (
 )
 
 BUILTIN_PACKAGES = frozenset(pkg for pkg, _ in CHANNELS)
+
+PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
+
+
+def check_translations(source_path=None, language="de"):
+    """What would let an English string ship without its German text.
+
+    Returns (kind, text) pairs and an empty list when the table matches the
+    source exactly:
+      missing - a string the source translates has no entry            (untranslated)
+      stale   - an entry the source no longer translates                (fuzzy)
+      broken  - an entry whose placeholders differ from the English one (fuzzy)
+    Only strings passed to _() or _f() count, plus the channel labels, which
+    channel_entries() translates generically.
+    """
+    path = source_path or os.path.abspath(__file__)
+    with open(path, encoding="utf-8") as fh:
+        tree = ast.parse(fh.read())
+    table = TRANSLATIONS[language]
+
+    used = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and node.args):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Name) and func.id in ("_", "_f")):
+            continue
+        arg = node.args[0]
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            used.add(arg.value)
+        elif isinstance(arg, ast.Name):
+            value = globals().get(arg.id)
+            if isinstance(value, str):
+                used.add(value)
+    used.update(label for _, label in CHANNELS)
+
+    problems = [("missing", key) for key in sorted(used - set(table))]
+    problems += [("stale", key) for key in sorted(set(table) - used)]
+    problems += [
+        ("broken", key)
+        for key in sorted(used & set(table))
+        if set(PLACEHOLDER_RE.findall(key))
+        != set(PLACEHOLDER_RE.findall(table[key]))
+    ]
+    return problems
 
 # AUR package names: letters, digits and @ . _ + - only.
 PACKAGE_NAME_RE = re.compile(r"[a-zA-Z0-9@._+-]{1,255}\Z")
@@ -1175,6 +1224,21 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    if "--check-translations" in sys.argv:
+        problems = check_translations()
+        for kind, text in problems:
+            print(f"{kind}: {text}", file=sys.stderr)
+        if problems:
+            print(
+                f"translation check FAILED: {len(problems)} problem(s); "
+                "fix the table in TRANSLATIONS before releasing",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"translation check OK: every string has a {APP_LANGUAGE or 'de'} text"
+              if APP_LANGUAGE else
+              "translation check OK: the de table matches the source")
+        return 0
     if "--version" in sys.argv:
         print(f"{APP_NAME} {APP_VERSION}")
         return 0
