@@ -1,5 +1,7 @@
 # Brave from the AUR
 
+I don't trust the AUR, I don't want any AUR helpers on my system. I still have packages I want from AUR,like Brave browser. Brave releases their browser on the AUR, I'm sure other projects release directly on the AUR. In these cases the AUR can be handy. This is my solution to pull from the AUR and build automatically without installing an AUR helper or enabling the repository.
+
 A small PyQt6 window that installs [Brave](https://brave.com) — or any other
 package you add by name — straight from the AUR on Artix and Arch Linux, with
 no AUR helper installed.
