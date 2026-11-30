@@ -33,7 +33,7 @@ Download `brave-aur-installer-<version>-any.pkg.tar.zst` from the
 [releases page](https://github.com/kimodelle/brave-aur-installer/releases) and:
 
 ```sh
-sudo pacman -U brave-aur-installer-1.1.2-1-any.pkg.tar.zst
+sudo pacman -U brave-aur-installer-1.1.3-1-any.pkg.tar.zst
 brave-aur-installer
 ```
 
@@ -52,6 +52,9 @@ Or run it without installing anything:
 ```sh
 python3 brave-aur-installer-qt.py
 ```
+
+Checks, release steps and the German style rules are in
+[DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Requirements
 
