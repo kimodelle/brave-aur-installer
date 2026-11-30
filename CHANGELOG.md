@@ -13,6 +13,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "Aktualisierungsprüfung" instead of the anglicism, impersonal log lines
   ("PKGBUILD wird entpackt", "{url} wird heruntergeladen"), "eines von beiden",
   and the remaining telegraphic imperatives turned into statements.
+- The desktop entry carries German `Name`, `GenericName` and `Comment`, so the
+  application menu shows "Brave aus dem AUR" (package revision 2).
 
 ## [1.1.1] - 2026-11-30
 

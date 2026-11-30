@@ -1,8 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Brave from the AUR
+Name[de]=Brave aus dem AUR
 GenericName=Browser installer
+GenericName[de]=Browser-Installationsprogramm
 Comment=Install Brave from the AUR without an AUR helper
+Comment[de]=Brave aus dem AUR ohne AUR-Helfer installieren
 Exec=brave-aur-installer
 Icon=system-software-install
 Terminal=false

@@ -1,7 +1,7 @@
 pkgbase = brave-aur-installer
 	pkgdesc = Install Brave from the AUR without an AUR helper (Qt front-end)
 	pkgver = 1.1.2
-	pkgrel = 1
+	pkgrel = 2
 	url = https://github.com/kimodelle/brave-aur-installer
 	arch = any
 	license = MIT
@@ -10,6 +10,6 @@ pkgbase = brave-aur-installer
 	source = brave-aur-installer-qt.py
 	source = brave-aur-installer.desktop
 	sha256sums = b70f5f826b20e738445c67035e3608d2c53612821a94d719c2326b401e232d45
-	sha256sums = 45de860b4008efc35fdb3cbea4e4372e2be07a4b9512f5cb1e652f2a538bc287
+	sha256sums = 39071eb7cf59b02671c13ed13f504f652a78eb7d8cea1b8a5ee3fd5f19f42176
 
 pkgname = brave-aur-installer
