@@ -33,7 +33,7 @@ Download `brave-aur-installer-<version>-any.pkg.tar.zst` from the
 [releases page](https://github.com/kimodelle/brave-aur-installer/releases) and:
 
 ```sh
-sudo pacman -U brave-aur-installer-1.0.0-1-any.pkg.tar.zst
+sudo pacman -U brave-aur-installer-1.1.0-1-any.pkg.tar.zst
 brave-aur-installer
 ```
 
