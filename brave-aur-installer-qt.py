@@ -40,7 +40,7 @@ import urllib.parse
 import urllib.request
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QPalette
+from PyQt6.QtGui import QPalette, QTextCursor
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
     QApplication,
@@ -59,7 +59,7 @@ from PyQt6.QtWidgets import (
 )
 
 APP_NAME = "Brave from the AUR"
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.1.4"
 REPO_URL = "https://github.com/kimodelle/brave-aur-installer"
 
 UA = f"brave-aur-installer/{APP_VERSION}"
@@ -196,6 +196,8 @@ TRANSLATIONS = {
         "Authenticate": "Authentifizieren",
         "Cancel": "Abbrechen",
         "Close": "Schließen",
+        "Done. You can close this window now.":
+            "Fertig. Das Fenster kann jetzt geschlossen werden.",
         "Builds the PKGBUILD from the AUR locally. The two pacman steps run "
         "through pkexec (password via your desktop's polkit agent), or through "
         "sudo with a password dialog in this window when no agent is running. "
@@ -490,6 +492,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.server = None
         self.busy = False
+        self.job_failed = False
         self.build_dir = None
         self.root_method_name = None
         self.sudo_secret = None
@@ -588,7 +591,18 @@ class MainWindow(QMainWindow):
         font.setStyleHint(font.StyleHint.Monospace)
         font.setFamily("monospace")
         self.log_view.setFont(font)
+        # Whenever the transcript grows, follow it to the end.
+        self.log_view.verticalScrollBar().rangeChanged.connect(self.follow_log_end)
         box.addWidget(self.log_view, 1)
+
+        # Shown when a job ends, under the log that has stopped moving.
+        self.done_label = QLabel()
+        self.done_label.setWordWrap(True)
+        done_font = self.done_label.font()
+        done_font.setBold(True)
+        self.done_label.setFont(done_font)
+        self.done_label.setVisible(False)
+        box.addWidget(self.done_label)
 
         note = QLabel(
             _(
@@ -896,6 +910,16 @@ class MainWindow(QMainWindow):
 
     def append_log(self, text):
         self.log_view.appendPlainText(text)
+        # Keep the caret on the newest line. The scrollbar only learns about the
+        # new block on the next layout pass, so follow_log_end() does the rest.
+        self.log_view.moveCursor(QTextCursor.MoveOperation.End)
+        self.log_view.ensureCursorVisible()
+
+    def follow_log_end(self, *_):
+        """Put the pane on the newest output, not on the top of the transcript."""
+        bar = self.log_view.verticalScrollBar()
+        if bar.maximum() != bar.value():
+            bar.setValue(bar.maximum())
 
     def set_status(self, text):
         self.bridge.status.emit(text)
@@ -913,6 +937,8 @@ class MainWindow(QMainWindow):
         if self.busy:
             return
         self.busy = True
+        self.job_failed = False
+        self.done_label.setVisible(False)
         self.spinner.setVisible(True)
         self.set_controls_enabled(False)
         threading.Thread(target=self._wrap, args=(fn,), daemon=True).start()
@@ -929,6 +955,7 @@ class MainWindow(QMainWindow):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001 - shown in the window
+            self.job_failed = True
             self.log(_f("ERROR: {exc}", exc=exc))
             self.set_status(_f("Failed: {exc}", exc=exc))
             if self.build_dir and os.path.isdir(self.build_dir):
@@ -943,7 +970,22 @@ class MainWindow(QMainWindow):
         self.spinner.setVisible(False)
         self.set_controls_enabled(True)
         self.refresh_state()
+        if self.job_failed:
+            self.done_label.setVisible(False)
+        else:
+            self.announce_finished()
         self.start_installed_check(self.current()[0])  # the job may have changed it
+
+    def announce_finished(self):
+        """Say the job is over, so the user knows the window can be closed.
+
+        The status line cannot carry this: the checks that follow a job repaint
+        it within a second. This label stays until the next job starts.
+        """
+        message = _("Done. You can close this window now.")
+        self.log(message)
+        self.done_label.setText(message)
+        self.done_label.setVisible(True)
 
     # ----------------------------------------------------- privileges
     def ask_password(self, message):
@@ -1262,6 +1304,7 @@ def main():
                 "remove_btn",
                 "about_btn",
                 "log_view",
+                "done_label",
             )
             if getattr(window, name, None) is None
         ]

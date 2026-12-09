@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4] - 2026-11-30
+
+### Changed
+
+- The terminal follows the output as it arrives, so the pane always shows the
+  step that is running instead of staying at the top of the transcript.
+- A job that ends says so under the log — "Fertig. Das Fenster kann jetzt
+  geschlossen werden." — and the note stays until the next job starts.
+
 ## [1.1.3] - 2026-11-30
 
 ### Added
@@ -69,6 +78,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `PKGBUILD`, `.SRCINFO` and a desktop entry, packaged as
   `brave-aur-installer-1.0.0-1-any.pkg.tar.zst`.
 
+[1.1.4]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.1.4
 [1.1.3]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.1.3
 [1.1.2]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.1.2
 [1.1.1]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.1.1
