@@ -40,7 +40,7 @@ import urllib.parse
 import urllib.request
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QPalette, QTextCursor
+from PyQt6.QtGui import QPalette
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
     QApplication,
@@ -598,9 +598,6 @@ class MainWindow(QMainWindow):
         # Shown when a job ends, under the log that has stopped moving.
         self.done_label = QLabel()
         self.done_label.setWordWrap(True)
-        done_font = self.done_label.font()
-        done_font.setBold(True)
-        self.done_label.setFont(done_font)
         self.done_label.setVisible(False)
         box.addWidget(self.done_label)
 
@@ -910,16 +907,10 @@ class MainWindow(QMainWindow):
 
     def append_log(self, text):
         self.log_view.appendPlainText(text)
-        # Keep the caret on the newest line. The scrollbar only learns about the
-        # new block on the next layout pass, so follow_log_end() does the rest.
-        self.log_view.moveCursor(QTextCursor.MoveOperation.End)
-        self.log_view.ensureCursorVisible()
 
-    def follow_log_end(self, *_):
-        """Put the pane on the newest output, not on the top of the transcript."""
-        bar = self.log_view.verticalScrollBar()
-        if bar.maximum() != bar.value():
-            bar.setValue(bar.maximum())
+    def follow_log_end(self, _minimum, maximum):
+        """Keep the newest output in view: the pane grows, the bar goes down."""
+        self.log_view.verticalScrollBar().setValue(maximum)
 
     def set_status(self, text):
         self.bridge.status.emit(text)
@@ -970,9 +961,7 @@ class MainWindow(QMainWindow):
         self.spinner.setVisible(False)
         self.set_controls_enabled(True)
         self.refresh_state()
-        if self.job_failed:
-            self.done_label.setVisible(False)
-        else:
+        if not self.job_failed:      # start() already hid it for a failed job
             self.announce_finished()
         self.start_installed_check(self.current()[0])  # the job may have changed it
 
@@ -982,9 +971,7 @@ class MainWindow(QMainWindow):
         The status line cannot carry this: the checks that follow a job repaint
         it within a second. This label stays until the next job starts.
         """
-        message = _("Done. You can close this window now.")
-        self.log(message)
-        self.done_label.setText(message)
+        self.done_label.setText(_("Done. You can close this window now."))
         self.done_label.setVisible(True)
 
     # ----------------------------------------------------- privileges
