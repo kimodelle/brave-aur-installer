@@ -67,12 +67,12 @@ packaging a drifted table. `makepkg --nocheck` is the only way past it.
    `default.SRCINFO` when uploaded under its own name.
 
    ```sh
-   git tag v1.1.3
-   git push origin v1.1.3
+   git tag v1.1.5
+   git push origin v1.1.5
    cp .SRCINFO /tmp/SRCINFO
-   gh release create v1.1.3 \
-     brave-aur-installer-1.1.3-1-any.pkg.tar.zst PKGBUILD /tmp/SRCINFO \
-     --title "1.1.3" --notes-file /tmp/notes.md
+   gh release create v1.1.5 \
+     brave-aur-installer-1.1.5-1-any.pkg.tar.zst PKGBUILD /tmp/SRCINFO \
+     --title "1.1.5" --notes-file /tmp/notes.md
    ```
 
 7. Check the published asset: download it again and compare

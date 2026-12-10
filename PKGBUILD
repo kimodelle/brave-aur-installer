@@ -1,7 +1,7 @@
 # Maintainer: kimodelle <277880656+kimodelle@users.noreply.github.com>
 
 pkgname=brave-aur-installer
-pkgver=1.1.4
+pkgver=1.1.5
 pkgrel=1
 pkgdesc='Install Brave from the AUR without an AUR helper (Qt front-end)'
 arch=('any')
@@ -10,7 +10,7 @@ license=('MIT')
 depends=('python' 'python-pyqt6')
 source=("brave-aur-installer-qt.py"
         "brave-aur-installer.desktop")
-sha256sums=('0c556a1848670a258bbfab2b92215594239943bb31f47d044b54af1353d1250b'
+sha256sums=('ca5d1e614120696604542ceab52ec4c6fea0b93ede3a0891cd962e4507f00446'
             '39071eb7cf59b02671c13ed13f504f652a78eb7d8cea1b8a5ee3fd5f19f42176')
 
 check() {

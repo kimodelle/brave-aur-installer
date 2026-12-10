@@ -28,9 +28,11 @@ import ast
 import glob
 import json
 import os
+import queue
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -51,6 +53,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -59,7 +62,7 @@ from PyQt6.QtWidgets import (
 )
 
 APP_NAME = "Brave from the AUR"
-APP_VERSION = "1.1.4"
+APP_VERSION = "1.1.5"
 REPO_URL = "https://github.com/kimodelle/brave-aur-installer"
 
 UA = f"brave-aur-installer/{APP_VERSION}"
@@ -85,6 +88,7 @@ TRANSLATIONS = {
         "Add": "Hinzufügen",
         "Remove from list": "Aus der Liste entfernen",
         "Uninstall": "Deinstallieren",
+        "Remove": "Entfernen",
         "About": "Über",
         "{pkg} (custom)": "{pkg} (eigenes Paket)",
         "Build & install": "Erstellen und installieren",
@@ -195,9 +199,31 @@ TRANSLATIONS = {
         "Authentication required": "Authentifizierung erforderlich",
         "Authenticate": "Authentifizieren",
         "Cancel": "Abbrechen",
+        "Remove {pkg}?": "„{pkg}“ entfernen?",
+        "pacman -Rns also deletes the system files this package owns in /etc. "
+        "Your browser profile in ~/.config/BraveSoftware stays.":
+            "pacman -Rns löscht auch die Systemdateien des Pakets in /etc. "
+            "Ihr Browserprofil in ~/.config/BraveSoftware bleibt erhalten.",
+        "uninstall cancelled": "Deinstallation abgebrochen",
         "Close": "Schließen",
         "Done. You can close this window now.":
             "Fertig. Das Fenster kann jetzt geschlossen werden.",
+        # cancel and close
+        "cancelling the job ...": "Der Auftrag wird abgebrochen…",
+        "Cancelling ...": "Wird abgebrochen…",
+        "stopping the running command ...": "Der laufende Befehl wird beendet…",
+        "job cancelled": "Der Auftrag wurde abgebrochen.",
+        "Cancelled.": "Abgebrochen.",
+        "Cancelled. You can close this window now.":
+            "Abgebrochen. Das Fenster kann jetzt geschlossen werden.",
+        "Still running": "Läuft noch",
+        "A job is still running. Stop it and close the window?":
+            "Es läuft noch ein Auftrag. Auftrag beenden und Fenster schließen?",
+        "The package can be left half installed; you can run the job again.":
+            "Das Paket kann unvollständig installiert sein; Sie können den Auftrag "
+            "erneut starten.",
+        "Stop and close": "Beenden und schließen",
+        "Keep running": "Weiterlaufen lassen",
         "Builds the PKGBUILD from the AUR locally. The two pacman steps run "
         "through pkexec (password via your desktop's polkit agent), or through "
         "sudo with a password dialog in this window when no agent is running. "
@@ -342,16 +368,6 @@ POLKIT_AGENTS = (
     "xfce-polkit",
 )
 
-# What sudo says when the password it was fed is not accepted.
-SUDO_REJECTIONS = (
-    "Sorry, try again",
-    "no password was provided",
-    "a password is required",
-    "is not in the sudoers",
-    "not allowed to execute",
-)
-
-
 def polkit_agent_running():
     """True if something that can answer polkit prompts is running here."""
     try:
@@ -487,12 +503,30 @@ def serve_single_instance(window):
     return server
 
 
+class JobCancelled(Exception):
+    """The user pressed Cancel; the job stops before its next step."""
+
+
+def _pump_output(stream, lines):
+    """Feed command output to a queue, so the caller can watch for Cancel."""
+    try:
+        for line in stream:
+            lines.put(line)
+    except (OSError, ValueError):
+        pass
+    finally:
+        lines.put(None)
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.server = None
         self.busy = False
         self.job_failed = False
+        self.job_cancelled = False
+        self.cancel_event = threading.Event()
+        self.proc = None          # the command running right now, if any
         self.build_dir = None
         self.root_method_name = None
         self.sudo_secret = None
@@ -568,15 +602,19 @@ class MainWindow(QMainWindow):
         self.install_btn.setDefault(True)
         self.install_btn.clicked.connect(lambda *_: self.start(self.do_install))
         self.remove_btn = QPushButton(_("Uninstall"))
-        self.remove_btn.clicked.connect(lambda *_: self.start(self.do_uninstall))
+        self.remove_btn.clicked.connect(lambda *_: self.request_uninstall())
         self.spinner = QProgressBar()
         self.spinner.setRange(0, 0)          # indeterminate
         self.spinner.setTextVisible(False)
         self.spinner.setMaximumWidth(140)
         self.spinner.setVisible(False)
+        self.cancel_btn = QPushButton(_("Cancel"))
+        self.cancel_btn.setVisible(False)    # only while a job runs
+        self.cancel_btn.clicked.connect(lambda *_: self.cancel_job())
         actions.addWidget(self.install_btn)
         actions.addWidget(self.remove_btn)
         actions.addWidget(self.spinner)
+        actions.addWidget(self.cancel_btn)
         actions.addStretch(1)
         self.about_btn = QPushButton(_("About"))
         self.about_btn.setFlat(True)
@@ -929,8 +967,12 @@ class MainWindow(QMainWindow):
             return
         self.busy = True
         self.job_failed = False
+        self.job_cancelled = False
+        self.cancel_event.clear()
         self.done_label.setVisible(False)
         self.spinner.setVisible(True)
+        self.cancel_btn.setVisible(True)
+        self.cancel_btn.setEnabled(True)
         self.set_controls_enabled(False)
         threading.Thread(target=self._wrap, args=(fn,), daemon=True).start()
 
@@ -945,6 +987,10 @@ class MainWindow(QMainWindow):
     def _wrap(self, fn):
         try:
             fn()
+        except JobCancelled:
+            self.job_cancelled = True
+            self.log(_("job cancelled"))
+            self.set_status(_("Cancelled."))
         except Exception as exc:  # noqa: BLE001 - shown in the window
             self.job_failed = True
             self.log(_f("ERROR: {exc}", exc=exc))
@@ -954,16 +1000,59 @@ class MainWindow(QMainWindow):
                             path=self.build_dir))
         finally:
             self.sudo_secret = None  # the password lives only for this job
+            self.proc = None
             self.bridge.finished.emit()
 
     def on_job_finished(self):
         self.busy = False
         self.spinner.setVisible(False)
+        self.cancel_btn.setVisible(False)
         self.set_controls_enabled(True)
         self.refresh_state()
-        if not self.job_failed:      # start() already hid it for a failed job
+        if self.job_cancelled:
+            self.done_label.setText(_("Cancelled. You can close this window now."))
+            self.done_label.setVisible(True)
+        elif not self.job_failed:    # start() already hid it for a failed job
             self.announce_finished()
         self.start_installed_check(self.current()[0])  # the job may have changed it
+
+    def cancel_job(self):
+        """Stop the job: kill the running command, stop before the next step."""
+        if not self.busy or self.cancel_event.is_set():
+            return
+        self.cancel_btn.setEnabled(False)
+        self.set_status(_("Cancelling ..."))
+        self.log(_("cancelling the job ..."))
+        self.cancel_event.set()
+
+    def closeEvent(self, event):
+        """Ask before a running job is thrown away with the window."""
+        if self.busy and not self.confirm_close():
+            event.ignore()
+            return
+        if self.busy:
+            # Close now: stop the command here, the worker thread cannot wait.
+            self.cancel_event.set()
+            if self.proc is not None:
+                self.stop_process(self.proc)
+        event.accept()
+
+    def confirm_close(self):
+        """True when the user wants to stop the job and close the window."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(_("Still running"))
+        box.setText(_("A job is still running. Stop it and close the window?"))
+        box.setInformativeText(
+            _("The package can be left half installed; you can run the job again.")
+        )
+        stop = box.addButton(_("Stop and close"), QMessageBox.ButtonRole.DestructiveRole)
+        keep = box.addButton(_("Keep running"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(keep)
+        box.exec()
+        agreed = box.clickedButton() is stop
+        box.deleteLater()
+        return agreed
 
     def announce_finished(self):
         """Say the job is over, so the user knows the window can be closed.
@@ -1074,15 +1163,34 @@ class MainWindow(QMainWindow):
         self.sudo_secret = password
         return password
 
-    def sudo_rejected_password(self):
-        """True when the last command refused the password it was given."""
-        return any(marker in self.last_output for marker in SUDO_REJECTIONS)
+    def sudo_password_rejected(self, password):
+        """True when sudo refuses this password.
+
+        sudo prints its refusals in the system language, so the text cannot be
+        matched. The exit code can: `sudo -v` only checks the password, and it
+        fails in every language when the password is wrong.
+        """
+        if not password:
+            return False
+        try:
+            res = subprocess.run(
+                ["sudo", "-S", "-v", "-p", ""],
+                input=password + "\n",
+                text=True,
+                capture_output=True,
+            )
+        except OSError:
+            return False  # cannot ask; the command's own error says enough
+        return res.returncode != 0
 
     # --------------------------------------------------------- helpers
     def execute(self, cmd, cwd=None, as_root=False):
         """Run one command, escalating for root steps."""
         if not as_root:
-            return self._spawn(cmd, cwd=cwd)
+            rc = self._spawn(cmd, cwd=cwd)
+            if self.cancel_event.is_set():
+                raise JobCancelled()
+            return rc
 
         method = self.root_method()
         password = self.sudo_password(cmd) if method == "sudo" else None
@@ -1106,7 +1214,11 @@ class MainWindow(QMainWindow):
                 raise RuntimeError("authentication cancelled")
             rc = self._spawn(cmd, cwd=cwd, method=method, password=password)
 
-        if method == "sudo" and self.sudo_rejected_password():
+        # Only the failing case is checked: sudo's output text is useless here
+        # because it is translated, so ask sudo again and use its exit code.
+        if self.cancel_event.is_set():
+            raise JobCancelled()
+        if method == "sudo" and rc and self.sudo_password_rejected(password):
             self.sudo_secret = None
             self.log(_("sudo did not accept that password; it will be asked for again"))
         return rc
@@ -1122,7 +1234,9 @@ class MainWindow(QMainWindow):
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            start_new_session=True,  # own process group: Cancel reaches every child
         )
+        self.proc = proc
         if password is not None:
             try:
                 proc.stdin.write(password + "\n")
@@ -1130,11 +1244,27 @@ class MainWindow(QMainWindow):
                 proc.stdin.close()
             except (BrokenPipeError, ValueError):
                 pass
+        lines = queue.Queue()
+        threading.Thread(
+            target=_pump_output, args=(proc.stdout, lines), daemon=True
+        ).start()
         tail = []
-        for line in proc.stdout:
-            clean = line.rstrip("\n").replace("\r", "")
-            tail.append(clean)
-            self.log(clean)
+        try:
+            while True:
+                if self.cancel_event.is_set():
+                    self.stop_process(proc)
+                    break
+                try:
+                    line = lines.get(timeout=0.2)
+                except queue.Empty:
+                    continue
+                if line is None:
+                    break
+                clean = line.rstrip("\n").replace("\r", "")
+                tail.append(clean)
+                self.log(clean)
+        finally:
+            self.proc = None
         self.last_output = "\n".join(tail)
         rc = proc.wait()
         if rc < 0:
@@ -1142,6 +1272,27 @@ class MainWindow(QMainWindow):
         elif rc:
             self.log(_f("[exit code {rc}]", rc=rc))
         return rc
+
+    def stop_process(self, proc):
+        """Stop the command and every child it started (makepkg, fakeroot)."""
+        self.log(_("stopping the running command ..."))
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)  # the group id is the pid
+        except (ProcessLookupError, PermissionError):
+            try:
+                proc.terminate()
+            except OSError:
+                return
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
 
     def cache_dir(self):
         path = os.path.join(xdg_dir("XDG_CACHE_HOME", "~/.cache"), "brave-aur-installer")
@@ -1241,6 +1392,36 @@ class MainWindow(QMainWindow):
         self.build_dir = None
         self.log(_("installed. Start it from your application menu."))
 
+    def request_uninstall(self):
+        """Ask first. pacman -Rns cannot be undone, so one click is not enough."""
+        if self.busy:
+            return
+        pkg = self.current()[0]
+        if not self.confirm_uninstall(pkg):
+            self.log(_("uninstall cancelled"))
+            return
+        self.start(self.do_uninstall)
+
+    def confirm_uninstall(self, pkg):
+        """Modal question on the GUI thread; True means the user agreed."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(_("Uninstall"))
+        box.setText(_f("Remove {pkg}?", pkg=pkg))
+        box.setInformativeText(
+            _(
+                "pacman -Rns also deletes the system files this package owns in /etc. "
+                "Your browser profile in ~/.config/BraveSoftware stays."
+            )
+        )
+        remove = box.addButton(_("Remove"), QMessageBox.ButtonRole.DestructiveRole)
+        cancel = box.addButton(_("Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel)
+        box.exec()
+        agreed = box.clickedButton() is remove
+        box.deleteLater()
+        return agreed
+
     def do_uninstall(self):
         pkg = self.current()[0]
         if installed_version(pkg) is None:
@@ -1289,6 +1470,7 @@ def main():
                 "status_label",
                 "install_btn",
                 "remove_btn",
+                "cancel_btn",
                 "about_btn",
                 "log_view",
                 "done_label",
