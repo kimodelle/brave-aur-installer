@@ -1433,7 +1433,23 @@ class MainWindow(QMainWindow):
         self.log(_("removed. Browser profiles in ~/.config/BraveSoftware are untouched."))
 
 
+HELP = """\
+usage: brave-aur-installer [options]
+
+  --lang de             open the window in German, whatever the locale says
+  --version             print the version and exit
+  --check-translations  check that every text has a German string,
+                        exit 1 when one is missing
+  --self-test           build the window without showing it,
+                        exit 1 when a widget is missing
+  --help                print these options and exit
+"""
+
+
 def main():
+    if "--help" in sys.argv:
+        print(HELP)
+        return 0
     if "--check-translations" in sys.argv:
         problems = check_translations()
         for kind, text in problems:

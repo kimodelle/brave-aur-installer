@@ -43,15 +43,15 @@ python3 brave-aur-installer-qt.py
 
 ### Options
 
-The window needs no options. These four help with scripts and checks:
+The window needs no options. These help with scripts and checks:
 
-- `--lang de` opens the window in German, whatever the locale says. Any other
-  code gives English.
+- `--lang de` opens the window in German, whatever the locale says.
 - `--version` prints the version and exits.
 - `--check-translations` checks that every text has a German string and exits
   with 1 when one is missing.
 - `--self-test` builds the window without showing it and exits with 1 when a
   widget is missing.
+- `--help` prints these options and exits.
 
 Checks, release steps and the German style rules are in
 [DEVELOPMENT.md](DEVELOPMENT.md).
