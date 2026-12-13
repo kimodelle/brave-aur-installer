@@ -75,6 +75,22 @@ selected and shows an *Update to …* button when it is newer than what you have
 
 ## Screenshots
 
+When the AUR has a newer version than the one installed, the button offers it:
+
+![Update available](screenshots/update-available.png)
+
+A job can be stopped while it runs:
+
+![Job running, with the Cancel button](screenshots/job-running.png)
+
+Uninstalling asks first:
+
+![Uninstall confirmation](screenshots/uninstall-confirm.png)
+
+Closing the window during a job asks as well:
+
+![Close confirmation](screenshots/close-confirm.png)
+
 ![About window](screenshots/about.png)
 
 ## License
