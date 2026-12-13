@@ -62,7 +62,7 @@ from PyQt6.QtWidgets import (
 )
 
 APP_NAME = "Brave from the AUR"
-APP_VERSION = "1.1.5"
+APP_VERSION = "1.1.6"
 REPO_URL = "https://github.com/kimodelle/brave-aur-installer"
 
 UA = f"brave-aur-installer/{APP_VERSION}"

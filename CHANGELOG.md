@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.6] - 2026-12-13
+
+### Added
+
+- `--help` prints the options and exits with 0, so they can be found without
+  reading the script.
+
+### Changed
+
+- The usage line names the installed command, `brave-aur-installer`, not the
+  source file. The README's Options part lists the same options in the same
+  order as `--help`.
+
 ## [1.1.5] - 2026-12-10
 
 ### Added
@@ -108,6 +121,7 @@ work shipped in 1.1.3.
 - `PKGBUILD`, `.SRCINFO` and a desktop entry, packaged as
   `brave-aur-installer-1.0.0-1-any.pkg.tar.zst`.
 
+[1.1.6]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.1.6
 [1.1.5]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.1.5
 [1.1.4]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.1.4
 [1.1.3]: https://github.com/kimodelle/brave-aur-installer/releases/tag/v1.1.3
