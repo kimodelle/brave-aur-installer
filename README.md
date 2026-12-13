@@ -41,6 +41,16 @@ Or run it without installing anything:
 python3 brave-aur-installer-qt.py
 ```
 
+### Options
+
+The window needs no options. These three help with scripts and translations:
+
+- `--lang de` opens the window in German, whatever the locale says. Any other
+  code gives English.
+- `--version` prints the version and exits.
+- `--check-translations` checks that every text has a German string and exits
+  with 1 when one is missing.
+
 Checks, release steps and the German style rules are in
 [DEVELOPMENT.md](DEVELOPMENT.md).
 
